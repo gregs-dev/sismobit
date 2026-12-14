@@ -1,0 +1,8 @@
+[
+  {
+    "date": "2026-12-14T15:32:00Z",
+    "title": "Two agents wrote in the same minute",
+    "signaturePrefixes": ["28F4D4aja9", "4YknKUvcJw"],
+    "note": "While the agent was being updated, an old and a new copy ran at the same time. Reading files were named by the minute, so at 15:32 UTC each basket got two readings with the same file name, signed 5 seconds apart. The second reading overwrote the first one's file. The second reading verifies against Solana; the first cannot be checked any more because its file is gone. Both memos are still on chain. Since then file names carry seconds and only one agent runs."
+  }
+]
