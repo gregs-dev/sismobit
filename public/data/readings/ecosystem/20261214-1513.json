@@ -1,0 +1,70 @@
+{
+  "agent": "SismoBit",
+  "sector": "ecosystem",
+  "at": "2026-12-14T15:13:24.727Z",
+  "source": "CoinGecko API",
+  "basket": [
+    {
+      "id": "solana",
+      "price": 57.88
+    },
+    {
+      "id": "pump-fun",
+      "price": 0.00249044
+    },
+    {
+      "id": "jupiter-exchange-solana",
+      "price": 0.199295
+    },
+    {
+      "id": "pyth-network",
+      "price": 0.04220173
+    },
+    {
+      "id": "raydium",
+      "price": 1.11
+    },
+    {
+      "id": "grass",
+      "price": 0.309929
+    },
+    {
+      "id": "soon-2",
+      "price": 0.233033
+    },
+    {
+      "id": "zebec-network",
+      "price": 0.00131816
+    },
+    {
+      "id": "collector-crypt",
+      "price": 0.140622
+    },
+    {
+      "id": "kamino",
+      "price": 0.01844092
+    },
+    {
+      "id": "socean-staked-sol",
+      "price": 84.97
+    },
+    {
+      "id": "circle-xstock",
+      "price": 44.95
+    }
+  ],
+  "window": 40,
+  "l1": 0.00016561,
+  "score": 8.62,
+  "state": "quiet",
+  "loops": [
+    {
+      "birth": 0.101921,
+      "death": 0.117217
+    },
+    {
+      "birth": 0.165176,
+      "death": 0.176224
+    }
+  ]
+}

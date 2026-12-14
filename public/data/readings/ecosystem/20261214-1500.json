@@ -1,0 +1,54 @@
+{
+  "agent": "SismoBit",
+  "sector": "ecosystem",
+  "at": "2026-12-14T15:00:45.296Z",
+  "source": "CoinGecko API",
+  "basket": [
+    {
+      "id": "solana",
+      "price": 57.54
+    },
+    {
+      "id": "pump-fun",
+      "price": 0.00248845
+    },
+    {
+      "id": "jupiter-exchange-solana",
+      "price": 0.198363
+    },
+    {
+      "id": "payfi-strategy-token-usdc",
+      "price": 1.15
+    },
+    {
+      "id": "pyth-network",
+      "price": 0.04200824
+    },
+    {
+      "id": "raydium",
+      "price": 1.095
+    },
+    {
+      "id": "official-trump",
+      "price": 0.803748
+    },
+    {
+      "id": "onyc",
+      "price": 1.17
+    }
+  ],
+  "window": 40,
+  "l1": 0.0002072,
+  "score": 85.19,
+  "state": "tense",
+  "loops": [
+    {
+      "birth": 0.0783,
+      "death": 0.097477
+    },
+    {
+      "birth": 0.074687,
+      "death": 0.087251
+    }
+  ]
+}

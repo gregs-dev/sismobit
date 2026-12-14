@@ -238,5 +238,75 @@
   "hash": "0b0d841a7be3a6e40160894b8b0e74385f8adc5b30a54cdbdcc8a12a92666a9c",
   "file": "data/readings/ecosystem/20261214-1445.json",
   "signature": "45qyKiDG3xgfcHnce98Znjcafeh2tMJ4WSWi7dFFaq5GBHZxPRkBhV5oY53cnJf8pKF18HNAu7vdo2JjvLvDZUU2"
+ },
+ {
+  "sector": "memes",
+  "at": "2026-12-14T14:59:49.125Z",
+  "score": 14.15,
+  "state": "quiet",
+  "alert": false,
+  "hash": "a568a7a07e36e9d80f56bd3c537a7a56386660723b15851c029554de30a04639",
+  "file": "data/readings/memes/20261214-1500.json",
+  "signature": "3Up6oyBHDYQyn6LaKV6Fw1h1GismFgYLDZdy5ANHxnpJFFE55qLnQLLc79mp6E3JwMQY58y3qotu9HEQioS641jN"
+ },
+ {
+  "sector": "ecosystem",
+  "at": "2026-12-14T15:00:45.296Z",
+  "score": 85.19,
+  "state": "tense",
+  "alert": false,
+  "hash": "dbb4c3b3dfc53432e0612109eb1c30e7f00113eb852c1392e310552e1356dd1a",
+  "file": "data/readings/ecosystem/20261214-1500.json",
+  "signature": "swjfFok3daZHdCXYZyfhnUL8uB1kJzMRhARzMWcJz5hDyLv6FmDNKHXdbMk1PdgqkSa5UzLo7Uh3vZV6XLfhZqi"
+ },
+ {
+  "sector": "memes",
+  "at": "2026-12-14T15:06:55.993Z",
+  "score": 14.46,
+  "state": "quiet",
+  "alert": false,
+  "hash": "294e8852ce17b2ee493ed156449bf44edb73e816603ca469177678fea5814236",
+  "file": "data/readings/memes/20261214-1507.json",
+  "signature": "2rruviUfH9Z6AfgDHQSvR32ZKH1FMxGnS2P3N5LzKAt7oiVX1kroWUesUecpFij6NwHrUi9mrHUTj2AcUqfJTTzU"
+ },
+ {
+  "sector": "memes",
+  "at": "2026-12-14T15:12:30.709Z",
+  "score": 14.15,
+  "state": "quiet",
+  "alert": false,
+  "hash": "479efbb24759f9038f0415e572e566a80f3a34a0bc3b16e7b6f17c4a1a59fb96",
+  "file": "data/readings/memes/20261214-1513.json",
+  "signature": "3W3wDPgwrkEcMbn3c7fbMM9eH31bkr133Bhyi3coNfXnRbCJhZ1K41t5UHPXm317vq9NsM6DH9KpRndnZvmWG3NR"
+ },
+ {
+  "sector": "ecosystem",
+  "at": "2026-12-14T15:13:24.727Z",
+  "score": 8.62,
+  "state": "quiet",
+  "alert": false,
+  "hash": "abeb286b09e0f0879e44cb47c507899880a9007696a2dd90c7d8ae46e2c8b97f",
+  "file": "data/readings/ecosystem/20261214-1513.json",
+  "signature": "46gA6oFt4Hd8MHuUwXoST8fXFs5pN3sbrJmy2ELs4QPRG62h5JQ2vfKwX2WKT4EGKLPE7Nz6PCPdVcGjrAUJNw33"
+ },
+ {
+  "sector": "memes",
+  "at": "2026-12-14T15:16:44.320Z",
+  "score": 14.15,
+  "state": "quiet",
+  "alert": false,
+  "hash": "9a4bc3310d82783aef004f3720d10c8550c301085342fb819edb16ab42bafd42",
+  "file": "data/readings/memes/20261214-1517.json",
+  "signature": "4Son9tU8JUCyAdLVnmcMswT9GBgvpgevsJJTeLBH7QGE1Z7KUXHrEfrpwfcShF7XPWMLFCazwryxrR3Tzh7ND7k5"
+ },
+ {
+  "sector": "ecosystem",
+  "at": "2026-12-14T15:17:36.625Z",
+  "score": 17.54,
+  "state": "quiet",
+  "alert": false,
+  "hash": "aa9b8a86a47fc5edc28bc5eb795d959ddce0050ef054e5a553f0a626a438ba11",
+  "file": "data/readings/ecosystem/20261214-1517.json",
+  "signature": "4ksZq2RVAqDtdYVEwMcPjqbqfDdHPkLq5iDcbZhyAwZwGkMWwdqvRshZh8A5dhyyr6EcjZ5H3HkqXGPJbDoozSXq"
  }
 ]
