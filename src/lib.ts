@@ -19,10 +19,24 @@ export async function loadData(): Promise<SismoData | null> {
   try {
     const res = await fetch(`/data/sismobit.json?t=${Date.now()}`);
     if (!res.ok) return null;
-    return (await res.json()) as SismoData;
+    return normalize((await res.json()) as SismoData);
   } catch {
     return null;
   }
+}
+
+/** Fills fields that older agent versions did not write, so the page never breaks on stale data. */
+function normalize(d: SismoData): SismoData {
+  for (const s of d.sectors ?? []) {
+    s.live.drivers ??= [];
+    s.live.loops ??= [];
+    s.liquidity ??= null;
+    s.evaluation.precursors ??= [];
+    s.evaluation.eventStudy ??= null;
+    for (const day of s.days) day.drivers ??= [];
+    for (const c of s.coins) c.marketCap ??= null;
+  }
+  return d;
 }
 
 export async function loadLedger(): Promise<LedgerEntry[]> {
