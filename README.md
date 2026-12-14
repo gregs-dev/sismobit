@@ -1,0 +1,131 @@
+# SismoBit
+
+**A seismograph for the Solana market.** An autonomous agent reads CoinGecko prices for two baskets of Solana tokens every hour, measures the *shape* of the last forty days with persistent homology, and signs every reading on Solana before anyone knows the outcome.
+
+Price charts show where the market is. SismoBit shows its geometry and tests, in public, a hypothesis from the research literature: that the shape of a market tears before its price falls. Every reading is committed on Solana before the outcome, so the track record, good or bad, cannot be edited.
+
+Built for the Long Tail hackathon (CoinGecko API x Superteam), AI Agents track. Everything in this repository was built from December 2026 for the hackathon.
+
+## Who it is for
+
+Traders and researchers who hold Solana tokens and want an early, checkable warning that a whole sector is getting unstable, not a single-token score. Every warning is public and timestamped on Solana, so its track record cannot be edited after the fact.
+
+## How it works
+
+1. **Baskets.** For each sector (Solana memes, Solana ecosystem) the agent takes the largest tokens of a CoinGecko category that have a full year of history, drops pegged and wrapped assets and near-duplicates, and keeps twelve.
+2. **Point cloud.** Each day becomes one point: the vector of the twelve daily log returns. A 40-day window is a cloud of 40 points in twelve dimensions.
+3. **Shape.** SismoBit builds the Vietoris-Rips filtration of each cloud and computes its one-dimensional persistent homology (loops) with an exact column reduction written in TypeScript. The L1 norm of the persistence landscape summarises how many loops appear and how long they live.
+4. **Score.** Today's norm is ranked against the norm's own past (never the future) to give an instability score from 0 to 100. Above the 95th percentile the basket is *tearing* and the agent raises an alert.
+5. **Proof.** Each reading is written to a JSON file, hashed with SHA-256, and the hash is written into a Solana Memo by the agent's wallet. The site downloads the file, hashes it in the browser and compares it with the memo read straight from the chain.
+6. **Alert.** When a basket starts tearing, the agent can send a Telegram message with the on-chain proof.
+
+The method follows published work on topological early-warning signals in financial and crypto time series (Gidea and Katz, *Topological data analysis of financial time series: landscapes of crashes*, 2018; Gidea et al., *Topological recognition of critical transitions in time series of cryptocurrencies*, 2020).
+
+### Honest backtest
+
+The site compares the shape signal with a plain volatility baseline (20-day volatility of the basket, ranked the same way) on the same crashes: how many crashes each warned about within 14 days, the median lead, the number of alerts and the false alarms. All parameters were fixed before the first run on real data and live in `scripts/lib/config.ts`:
+
+| Parameter | Value |
+|---|---|
+| Window | 40 days |
+| Tokens per basket | 12 |
+| History before scoring | 60 readings |
+| Alert | 95th percentile, 7-day cooldown |
+| Warning horizon | 14 days |
+| Crash | basket 25% (memes) or 15% (ecosystem) below its 14-day high |
+
+Whatever the result is, the site shows it, including misses. When no alert precedes a crash, the site also shows how far the score moved in the two weeks before it.
+
+**Changelog of the method.** One rule changed after the first real run, and it was a data error, not tuning: CoinGecko's `solana-ecosystem` category also lists tokens that only have a bridged copy on Solana, and the first basket picked up gold (PAXG), a dollar yield token (USDY), Chainlink and an exchange token. Since basket version 2, a token must be issued on Solana (`asset_platform_id` is `solana`, from `GET /coins/{id}`), or be SOL itself. Version 3 closed two more leaks of the same kind: dollar and yield tokens issued on Solana (pstUSDC, ONyc) are now treated as pegged (average daily move under 1%, or USD in the symbol), and the ecosystem basket leaves out tokens already in the meme basket. No signal parameter was changed.
+
+## Run it
+
+Requirements: Node.js 22.18 or newer (the scripts run as TypeScript natively, no build step) and a CoinGecko API key. A free Demo key works.
+
+```bash
+git clone https://github.com/gregs-dev/sismobit.git
+cd sismobit
+npm install
+cp .env.example .env        # paste your CoinGecko key
+npm test                    # checks the topology and the Solana encoding
+npm run wallet              # creates the agent's Devnet wallet and asks the faucet for SOL
+npm run agent:once          # one full reading (about two minutes on a Demo key)
+npm run dev                 # http://localhost:5173
+```
+
+To keep it running, use `npm run agent` in a second terminal. It reads every `AGENT_INTERVAL_MINUTES` (default 60), refreshes the daily history once a day and updates the site, which polls for new data every minute.
+
+On Windows, `start.bat` does all of the above.
+
+If the Devnet faucet is rate limited, `npm run wallet` prints the agent address: paste it into https://faucet.solana.com (Devnet). Without SOL the agent still measures and saves readings; it just does not sign them.
+
+### Environment
+
+See `.env.example`. No real keys are committed.
+
+| Variable | Purpose |
+|---|---|
+| `COINGECKO_API_KEY` | CoinGecko key |
+| `COINGECKO_PLAN` | `demo` (default) or `pro` for paid plans |
+| `SOLANA_RPC_URL` | Devnet RPC, defaults to the public endpoint |
+| `AGENT_INTERVAL_MINUTES` | Minutes between readings |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Optional alerts |
+| `PUBLISH_TO_GIT` | `true` to commit and push `public/data` after each reading |
+
+### Hosting
+
+The site is static: `npx vite build` outputs `dist/`, and `vercel.json` sets this up for Vercel. With `PUBLISH_TO_GIT=true`, the agent pushes each new reading to GitHub, Vercel redeploys, and the hosted page shows the latest signed readings. The proof check runs in the visitor's browser against Solana, so the hosted copy is as verifiable as the local one.
+
+## How CoinGecko API is used
+
+CoinGecko is the only market data source. The product is the data, transformed:
+
+| Endpoint | Use |
+|---|---|
+| `GET /coins/categories/list` | Checks that each sector's category exists |
+| `GET /coins/markets?category=...` | Builds each basket from the category ranked by market cap, with names and logos |
+| `GET /coins/{id}` | Keeps only tokens issued on Solana (`asset_platform_id`), cached |
+| `GET /coins/{id}/market_chart?interval=daily` | A year of daily closes per token (two years on paid plans), the raw material of every point cloud |
+| `GET /coins/markets?ids=...` | Live prices every hour, used as the newest point of the cloud and for the live score |
+
+The client (`scripts/lib/coingecko.ts`) paces calls under the Demo limit and backs off on 429s. A daily refresh costs about 30 to 50 calls; an hourly reading costs 2. Data is attributed on every screen where it appears ("Data provided by CoinGecko").
+
+## How Solana is used
+
+- **Agent wallet.** `npm run wallet` creates an Ed25519 keypair in Solana CLI format (`.keys/agent.json`, git-ignored) and funds it from the Devnet faucet.
+- **Signed readings.** Every hour, for each basket, the agent sends a transaction with one instruction to the SPL Memo program carrying `sismobit:v1|sector|time|score|state|sha256=<hash of the reading file>`. The transaction is built and signed from the wire format in `scripts/lib/solana.ts`, with no SDK.
+- **Verification from the chain.** The site calls `getSignaturesForAddress` on the agent wallet, reads the memos, re-hashes each reading file in the browser and shows *Verified* only when the hash matches. Links go to Solana Explorer.
+
+This turns the warning system into a public, append-only track record: an alert exists on Solana before the crash it warns about, or it does not exist.
+
+## Project structure
+
+```
+scripts/
+  agent.ts          the autonomous loop: read, measure, sign, warn
+  fetch.ts          builds baskets from CoinGecko categories
+  wallet.ts         creates and funds the agent wallet
+  test.ts           self-checks
+  lib/tda.ts        Vietoris-Rips persistent homology (H1) and landscapes
+  lib/analyze.ts    scores, crashes, backtest, 3D projection
+  lib/solana.ts     base58, Memo transactions, JSON-RPC
+  lib/coingecko.ts  API client
+shared/types.ts     data contract between agent and site
+src/                React + TypeScript site
+public/data/        latest data, ledger and reading files written by the agent
+```
+
+## Screenshots
+
+Add two to four screenshots or GIFs to `docs/` after the first run (hero, seismograph, replay, proof).
+
+## Limits
+
+- Twelve tokens and one year of daily data is a small sample; the backtest has few crashes and the numbers should be read as such.
+- The score is relative to each basket's own past, so it says "more unstable than usual", not "about to crash".
+- Readings are signed on Devnet. Moving to mainnet is a change of RPC URL and a funded wallet.
+- This is a research tool, not financial advice.
+
+## License
+
+MIT

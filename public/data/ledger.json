@@ -1,0 +1,72 @@
+[
+ {
+  "sector": "memes",
+  "at": "2026-12-14T12:39:46.015Z",
+  "score": 24.62,
+  "state": "quiet",
+  "alert": false,
+  "hash": "f22a721227ae32fab272859e37a902c0e68a76d06cf3d222c6a898127485b9a3",
+  "file": "data/readings/memes/20261214-1240.json",
+  "signature": null
+ },
+ {
+  "sector": "ecosystem",
+  "at": "2026-12-14T12:40:27.032Z",
+  "score": 18.46,
+  "state": "quiet",
+  "alert": false,
+  "hash": "8061de1aa54ae91b195b4f3da9c6540acf03537298d07d3869a5c325da978673",
+  "file": "data/readings/ecosystem/20261214-1240.json",
+  "signature": null
+ },
+ {
+  "sector": "memes",
+  "at": "2026-12-14T12:55:58.148Z",
+  "score": 16,
+  "state": "quiet",
+  "alert": false,
+  "hash": "507023f3b62b00ab149e36b29cbe8035be9a77c2d5a56fa9cd1db0dcf2e99510",
+  "file": "data/readings/memes/20261214-1257.json",
+  "signature": null
+ },
+ {
+  "sector": "ecosystem",
+  "at": "2026-12-14T12:57:45.168Z",
+  "score": 79.94,
+  "state": "tense",
+  "alert": false,
+  "hash": "616355e34a77991b0c3958ff959647c8758463f8bbb98baaf1d38a431abf1ac3",
+  "file": "data/readings/ecosystem/20261214-1257.json",
+  "signature": null
+ },
+ {
+  "sector": "memes",
+  "at": "2026-12-14T13:04:48.934Z",
+  "score": 16.62,
+  "state": "quiet",
+  "alert": false,
+  "hash": "69d4190348048e32163807e7bd1188938e06afa1fcabf8f3026c20645f3b8ac2",
+  "file": "data/readings/memes/20261214-1305.json",
+  "signature": "5XUVg93vWr7DSFX8Fr7zhs2gzuBnEszLU2L1HT77iQq3pestdJFff56gXTxPCNqkPjo3tSohVVn6AiGhKk7HZYUJ"
+ },
+ {
+  "sector": "memes",
+  "at": "2026-12-14T13:09:14.480Z",
+  "score": 28.92,
+  "state": "quiet",
+  "alert": false,
+  "hash": "783c07bba0f9ff413d1dc5bf4c308058796015d345a8e1ba36882b97fdaa1c9e",
+  "file": "data/readings/memes/20261214-1311.json",
+  "signature": "2N2PxfJfxMeYcFsWdyh4UMJAov8HAxmsJxPYUqYFV4UGqP3X9BHe87UuvmgDxXtuo4CD55LEq2piwAyc6ak7Z5eT"
+ },
+ {
+  "sector": "ecosystem",
+  "at": "2026-12-14T13:11:03.759Z",
+  "score": 0.62,
+  "state": "quiet",
+  "alert": false,
+  "hash": "7d95dd90ab5f4ebb818399ee72ea4d2f546f346223489fee2a7eb62108f12b29",
+  "file": "data/readings/ecosystem/20261214-1311.json",
+  "signature": "3gjY76oVdRsfi6PcjmnKMfdSk2jAndWyMBeMdN1LNrBfzWKm4kFHFHYgCVJwcUaGJQjD4yJoeMHhmdvR4CZesyyP"
+ }
+]

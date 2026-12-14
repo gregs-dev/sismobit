@@ -1,0 +1,54 @@
+{
+  "agent": "SismoBit",
+  "sector": "ecosystem",
+  "at": "2026-12-14T12:40:27.032Z",
+  "source": "CoinGecko API",
+  "basket": [
+    {
+      "id": "solana",
+      "price": 57.18
+    },
+    {
+      "id": "chainlink",
+      "price": 7.16
+    },
+    {
+      "id": "ondo-us-dollar-yield",
+      "price": 1.16
+    },
+    {
+      "id": "pax-gold",
+      "price": 3684.38
+    },
+    {
+      "id": "ethena",
+      "price": 0.103277
+    },
+    {
+      "id": "aave",
+      "price": 89.76
+    },
+    {
+      "id": "pump-fun",
+      "price": 0.00247459
+    },
+    {
+      "id": "gatechain-token",
+      "price": 6.13
+    }
+  ],
+  "window": 40,
+  "l1": 0.00001738,
+  "score": 18.46,
+  "state": "quiet",
+  "loops": [
+    {
+      "birth": 0.052135,
+      "death": 0.057097
+    },
+    {
+      "birth": 0.053571,
+      "death": 0.057601
+    }
+  ]
+}

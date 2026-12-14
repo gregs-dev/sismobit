@@ -1,0 +1,223 @@
+// The SismoBit agent. Every cycle it:
+//   1. reads live prices from CoinGecko (and refreshes daily history once a day),
+//   2. measures the shape of each sector basket,
+//   3. writes the reading to disk and signs its SHA-256 on Solana Devnet,
+//   4. sends a Telegram message when a sector crosses into "tearing".
+//
+//   npm run agent          runs forever, every AGENT_INTERVAL_MINUTES
+//   npm run agent:once     runs one cycle and exits
+
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { env, requireCoingeckoKey } from './lib/env.ts';
+import { BASKET_VERSION, METHOD, SECTORS } from './lib/config.ts';
+import { marketsByIds } from './lib/coingecko.ts';
+import { analyze } from './lib/analyze.ts';
+import { fetchSector } from './fetch.ts';
+import { explorerTx, getBalance, loadKeypair, sendMemo } from './lib/solana.ts';
+import type { RawSector } from './lib/series.ts';
+import type { LedgerEntry, SectorOutput, SismoData } from '../shared/types.ts';
+
+const OUT = 'public/data/sismobit.json';
+const LEDGER = 'public/data/ledger.json';
+const READINGS = 'public/data/readings';
+const RAW_MAX_AGE_H = 20;
+
+const args = new Set(process.argv.slice(2));
+const once = args.has('--once');
+const offlineChain = args.has('--no-chain');
+
+function log(msg: string): void {
+  console.log(`[${new Date().toISOString().slice(11, 19)}] ${msg}`);
+}
+
+async function loadRaw(sectorId: string): Promise<RawSector> {
+  const path = `data/raw/${sectorId}.json`;
+  const fresh = existsSync(path) && Date.now() - statSync(path).mtimeMs < RAW_MAX_AGE_H * 3600e3;
+  if (fresh) {
+    const raw = JSON.parse(readFileSync(path, 'utf8')) as RawSector;
+    if (raw.basketVersion === BASKET_VERSION) return raw;
+  }
+  log(`Refreshing daily history for ${sectorId} from CoinGecko`);
+  mkdirSync('data/raw', { recursive: true });
+  const raw = await fetchSector(sectorId);
+  writeFileSync(path, JSON.stringify(raw));
+  return raw;
+}
+
+function readLedger(): LedgerEntry[] {
+  if (!existsSync(LEDGER)) return [];
+  try {
+    return JSON.parse(readFileSync(LEDGER, 'utf8')) as LedgerEntry[];
+  } catch {
+    return [];
+  }
+}
+
+async function telegram(text: string): Promise<void> {
+  if (!env.telegramToken || !env.telegramChat) return;
+  try {
+    await fetch(`https://api.telegram.org/bot${env.telegramToken}/sendMessage`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ chat_id: env.telegramChat, text, disable_web_page_preview: true }),
+    });
+  } catch (e) {
+    log(`Telegram failed: ${e instanceof Error ? e.message : e}`);
+  }
+}
+
+function bulletin(s: SectorOutput): string {
+  const score = s.live.score === null ? 'warming up' : `${Math.round(s.live.score)}/100`;
+  const loops = s.live.loops.length
+    ? `largest loop persists from ${s.live.loops[0].birth.toFixed(3)} to ${s.live.loops[0].death.toFixed(3)}`
+    : 'no loops';
+  return `${s.name}: instability ${score}, ${s.live.state}; ${loops}; basket ${(s.live.basketChange * 100).toFixed(2)}% since the daily close.`;
+}
+
+async function cycle(): Promise<void> {
+  const sectors: SectorOutput[] = [];
+  for (const cfg of SECTORS) {
+    try {
+      const raw = await loadRaw(cfg.id);
+      const live = await marketsByIds(raw.coins.map((c) => c.id));
+      sectors.push(analyze(raw, live));
+    } catch (e) {
+      log(`${cfg.name} failed: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+  if (!sectors.length) throw new Error('No sector could be measured.');
+
+  const kp = offlineChain ? null : loadKeypair();
+  let canSign = false;
+  if (kp) {
+    try {
+      canSign = (await getBalance(env.solanaRpc, kp.address)) > 10000;
+      if (!canSign) log('Agent wallet has no Devnet SOL; run `npm run wallet`. Readings are saved but not signed.');
+    } catch (e) {
+      log(`Solana RPC unreachable: ${e instanceof Error ? e.message : e}`);
+    }
+  } else if (!offlineChain) {
+    log('No agent wallet yet; run `npm run wallet` to sign readings on Solana.');
+  }
+
+  const data: SismoData = {
+    version: 1,
+    generatedAt: new Date().toISOString(),
+    source: { name: 'CoinGecko', plan: env.coingeckoPlan, url: 'https://www.coingecko.com/en/api' },
+    method: {
+      window: METHOD.window,
+      basketSize: METHOD.basketSize,
+      minHistory: METHOD.minHistory,
+      alertPercentile: METHOD.alertPercentile,
+      alertCooldown: METHOD.alertCooldown,
+      horizon: METHOD.horizon,
+      crashLookback: METHOD.crashLookback,
+      volWindow: METHOD.volWindow,
+    },
+    agent: { address: kp?.address ?? null, cluster: 'devnet', rpc: env.solanaRpc, intervalMinutes: env.intervalMinutes },
+    sectors,
+  };
+  mkdirSync('public/data', { recursive: true });
+  writeFileSync(OUT, JSON.stringify(data));
+
+  const ledger = readLedger();
+  const stamp = data.generatedAt.slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
+  for (const s of sectors) {
+    const previous = ledger.filter((e) => e.sector === s.id).at(-1);
+    const alert = s.live.state === 'tearing' && previous?.state !== 'tearing';
+
+    // The reading file is what gets hashed and signed. Anyone can download it,
+    // hash it and compare with the memo on Solana.
+    const reading = {
+      agent: 'SismoBit',
+      sector: s.id,
+      at: s.live.at,
+      source: 'CoinGecko API',
+      basket: s.coins.map((c) => ({ id: c.id, price: c.price })),
+      window: METHOD.window,
+      l1: s.live.l1,
+      score: s.live.score,
+      state: s.live.state,
+      loops: s.live.loops.map((l) => ({ birth: l.birth, death: l.death })),
+    };
+    const dir = `${READINGS}/${s.id}`;
+    mkdirSync(dir, { recursive: true });
+    const file = `${dir}/${stamp}.json`;
+    const bytes = Buffer.from(JSON.stringify(reading, null, 2));
+    writeFileSync(file, bytes);
+    const hash = createHash('sha256').update(bytes).digest('hex');
+
+    let signature: string | null = null;
+    if (kp && canSign) {
+      const scoreText = s.live.score === null ? 'na' : String(Math.round(s.live.score));
+      const memo = `sismobit:v1|${s.id}|${s.live.at.slice(0, 16)}Z|score=${scoreText}|${s.live.state}|sha256=${hash}`;
+      try {
+        signature = await sendMemo(env.solanaRpc, kp, memo);
+        log(`${s.name} signed on Solana  ${explorerTx(signature)}`);
+      } catch (e) {
+        log(`Could not sign ${s.name}: ${e instanceof Error ? e.message : e}`);
+      }
+    }
+
+    ledger.push({
+      sector: s.id,
+      at: s.live.at,
+      score: s.live.score,
+      state: s.live.state,
+      alert,
+      hash,
+      file: file.replace(/^public\//, ''),
+      signature,
+    });
+    log(bulletin(s));
+
+    if (alert) {
+      await telegram(
+        `SismoBit alert\n${bulletin(s)}\n` +
+          (signature ? `Signed on Solana before the outcome: ${explorerTx(signature)}` : ''),
+      );
+    }
+  }
+  writeFileSync(LEDGER, JSON.stringify(ledger.slice(-300), null, 1));
+}
+
+/** Commits the new readings and pushes them, so the hosted site (Vercel) redeploys. */
+function publish(): void {
+  if (!env.publishToGit) return;
+  try {
+    const git = (...a: string[]) => execFileSync('git', a, { stdio: 'pipe' }).toString();
+    git('add', 'public/data');
+    try {
+      git('diff', '--cached', '--quiet');
+      return; // nothing new to publish
+    } catch {
+      // exit code 1: there are staged changes
+    }
+    git('commit', '-m', `Reading ${new Date().toISOString().slice(0, 16)}Z`, '-q');
+    git('push', '-q');
+    log('Published the readings to GitHub.');
+  } catch (e) {
+    log(`Publishing to GitHub failed: ${e instanceof Error ? e.message.split('\n')[0] : e}`);
+  }
+}
+
+async function main(): Promise<void> {
+  requireCoingeckoKey();
+  log(`SismoBit agent started. Plan: CoinGecko ${env.coingeckoPlan}. Every ${env.intervalMinutes} min.`);
+  for (;;) {
+    try {
+      await cycle();
+      publish();
+    } catch (e) {
+      log(`Cycle failed: ${e instanceof Error ? e.message : e}`);
+      if (once) process.exit(1);
+    }
+    if (once) return;
+    log(`Next reading in ${env.intervalMinutes} minutes.`);
+    await new Promise((r) => setTimeout(r, env.intervalMinutes * 60e3));
+  }
+}
+
+main();
