@@ -1,0 +1,95 @@
+{
+  "agent": "SismoBit",
+  "sector": "ecosystem",
+  "at": "2026-12-14T23:02:15.811Z",
+  "source": "CoinGecko API",
+  "basket": [
+    {
+      "id": "solana",
+      "price": 55.12
+    },
+    {
+      "id": "pump-fun",
+      "price": 0.0022976
+    },
+    {
+      "id": "jupiter-exchange-solana",
+      "price": 0.187028
+    },
+    {
+      "id": "pyth-network",
+      "price": 0.03974872
+    },
+    {
+      "id": "raydium",
+      "price": 1.051
+    },
+    {
+      "id": "grass",
+      "price": 0.299062
+    },
+    {
+      "id": "soon-2",
+      "price": 0.224553
+    },
+    {
+      "id": "collector-crypt",
+      "price": 0.137741
+    },
+    {
+      "id": "kamino",
+      "price": 0.01782749
+    },
+    {
+      "id": "bc-token",
+      "price": 0.02934118
+    },
+    {
+      "id": "meteora",
+      "price": 0.153672
+    },
+    {
+      "id": "debridge",
+      "price": 0.01333628
+    }
+  ],
+  "window": 40,
+  "l1": 0.0003073,
+  "score": 44.31,
+  "state": "quiet",
+  "loops": [
+    {
+      "birth": 0.145314,
+      "death": 0.175703
+    },
+    {
+      "birth": 0.125361,
+      "death": 0.138811
+    }
+  ],
+  "drivers": [
+    {
+      "token": "BC",
+      "share": 0.2025
+    },
+    {
+      "token": "GRASS",
+      "share": 0.1935
+    },
+    {
+      "token": "MET",
+      "share": 0.1347
+    }
+  ],
+  "dexLiquidityUsd": 36460939,
+  "network": {
+    "curvature": -12.4651,
+    "score": 94.15,
+    "links": 43
+  },
+  "basketVersion": 5,
+  "inputs": {
+    "file": "data/inputs/ecosystem/20261214-171149.json",
+    "sha256": "8f9b4e9687df7a6713c87b1e736fd413aec415e09cce5b78a937f43ff94a952c"
+  }
+}
