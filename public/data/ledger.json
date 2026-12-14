@@ -158,5 +158,45 @@
   "hash": "abdefd182f8d4c8258cf3833e1fa11e5e2d759c6e77912c1f5c0f2678652399d",
   "file": "data/readings/memes/20261214-1406.json",
   "signature": "2BkxZba6NPBVZGMHRAsQwxmySYLzr72R2WVK6YTzaXJZeYV1X2uh6235thJQmggHLg4fWebeD8Kdc6tA3QcCb2wA"
+ },
+ {
+  "sector": "memes",
+  "at": "2026-12-14T14:11:21.938Z",
+  "score": 43.69,
+  "state": "quiet",
+  "alert": false,
+  "hash": "2a80667b49acf208a6459167296fe30d9c8fcca095dcc9c54593c6b2408a6f2e",
+  "file": "data/readings/memes/20261214-1412.json",
+  "signature": "kUmS4sH9pZ8F4CNapruUmreHsvuoCPUwWCANsSuLGDygMmji5UE4d7Wq6MKkK64ZrTMFVj57m5MzRn1T9r3qk4M"
+ },
+ {
+  "sector": "ecosystem",
+  "at": "2026-12-14T14:12:17.710Z",
+  "score": 8.62,
+  "state": "quiet",
+  "alert": false,
+  "hash": "7b409d73aff5f1e03e4fc2576d70fc94e2fd286efa2c14be062831fcb290f266",
+  "file": "data/readings/ecosystem/20261214-1412.json",
+  "signature": "37BwvzgrFYauwYSshrMS9G199JV1X7c8o95uzLrMGc7jg25bo8J5pgNZRkHSfEUFmyBCqjj5CaHTGwi7z41QNWgk"
+ },
+ {
+  "sector": "memes",
+  "at": "2026-12-14T14:31:02.143Z",
+  "score": 20.31,
+  "state": "quiet",
+  "alert": false,
+  "hash": "d0bdc3bbeadc97222e0de3780c2371cec1488239eca43c302c592d9e61add87d",
+  "file": "data/readings/memes/20261214-1432.json",
+  "signature": "2LBFscAHcij12BvAqQSiYDH3PqFdJPHGC58ZWinzsyhYrUpuACxqR5sWqW1mQfbb5x419Nx7HukMKgy1KY5qZsSG"
+ },
+ {
+  "sector": "ecosystem",
+  "at": "2026-12-14T14:31:57.217Z",
+  "score": 10.77,
+  "state": "quiet",
+  "alert": false,
+  "hash": "11fc5473be8605f490e5592caf1da0b8be9a76df1c8da66d38a9c8f20d4e150e",
+  "file": "data/readings/ecosystem/20261214-1432.json",
+  "signature": "zqxJPBeBC4FUqjQVCUxMTPA3dxTK2HF4WyjdhPJjgeKkAD6x6i6Ps6vDyMTAp2wBRCyKy5rfhZyvKhF6xvTeiim"
  }
 ]
