@@ -103,6 +103,26 @@ export async function fetchSector(sectorId: string): Promise<RawSector> {
   };
 }
 
+/**
+ * Refreshes the daily closes of an existing basket without choosing its tokens
+ * again. The composition stays fixed for a given rules version: re-ranking by
+ * market cap every day would swap tokens in and out, and the backtest of a
+ * basket that changes under it would change with it.
+ */
+export async function refreshSector(raw: RawSector): Promise<RawSector> {
+  const coins = [];
+  for (const c of raw.coins) {
+    try {
+      const closes = toDailyCloses((await dailyChart(c.id, DAYS)).prices);
+      coins.push({ ...c, closes: Object.keys(closes).length ? closes : c.closes });
+    } catch (e) {
+      console.log(`  keep ${c.symbol.toUpperCase().padEnd(8)} previous history (${e instanceof Error ? e.message : e})`);
+      coins.push(c);
+    }
+  }
+  return { ...raw, fetchedAt: new Date().toISOString(), plan: env.coingeckoPlan, coins };
+}
+
 export async function fetchAll(): Promise<void> {
   mkdirSync('data/raw', { recursive: true });
   const known = new Set((await categoryList()).map((c) => c.category_id));

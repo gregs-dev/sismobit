@@ -129,7 +129,7 @@ Vercel updates the application
 
 The website refreshes its displayed data automatically every minute.
 
-The agent also refreshes the basket composition every 20 hours and maintains the historical information needed for its calculations.
+The agent refreshes the daily price history every 20 hours. The basket composition stays fixed until the selection rules change version.
 
 ---
 
@@ -152,7 +152,7 @@ The current basket contains:
 
 The current basket contains:
 
-`SOL`, `PUMP`, `JUP`, `PYTH`, `RAY`, `GRASS`, `SOON`, `CARDS`, `KMNO`, `BC`, `MET`, `JTO`.
+`SOL`, `PUMP`, `JUP`, `PYTH`, `RAY`, `GRASS`, `SOON`, `CARDS`, `KMNO`, `BC`, `MET`, `DBR`.
 
 ### Selection Rules
 
@@ -167,7 +167,9 @@ The agent selects the largest eligible tokens from each CoinGecko category, subj
 - Tokens already included in the other basket are excluded.
 - Broken daily price series are filtered out.
 
-The baskets are rebuilt every 20 hours.
+The composition is chosen once per version of these rules and then kept fixed: every 20 hours the agent refreshes the daily closes of the same tokens, but does not rank the category again. A basket only gets new tokens when the rules change version. Re-ranking by market cap every day would swap tokens in and out, and the backtest of a basket that changes under it would change with it (see [Sensitivity to Basket Composition](#sensitivity-to-basket-composition)).
+
+A fresh clone has no stored basket, so its first run picks the tokens from the category ranking of that day, which may differ from the published one. The published composition is in `public/data/sismobit.json`.
 
 The current selection rules are version 5. Their evolution is documented in the [method changelog](#method-changelog).
 
@@ -381,47 +383,47 @@ The signal parameters were established before the first run on real market data 
 
 ### Current Backtest Snapshot
 
-The following results reflect the current basket definitions and the historical data available on December 14, 2026.
+The following results reflect the basket composition fixed on December 14, 2026 at 17:12 UTC and the history available then. The website always shows the live figures.
 
 | Metric | Memes: Shape | Memes: Network | Ecosystem: Shape | Ecosystem: Network |
 |---|---:|---:|---:|---:|
 | Evaluated crashes | 2 | 2 | 3 | 3 |
-| Crashes warned | 0 | 0 | 1 | 0 |
-| Alerts | 5 | 2 | 6 | 0 |
-| False alarms | 5 | 1 | 5 | 0 |
-| Mean before crashes | 51 | 39 | 68 | 23 |
-| Mean on ordinary days | 48 | 35 | 44 | 25 |
-| Random samples with equal or higher mean | 47% | 44% | 9% | 43% |
+| Crashes warned | 0 | 0 | 2 | 0 |
+| Alerts | 5 | 2 | 6 | 1 |
+| False alarms | 5 | 1 | 3 | 0 |
+| Mean before crashes | 51 | 39 | 54 | 38 |
+| Mean on ordinary days | 48 | 35 | 49 | 26 |
+| Random samples with equal or higher mean | 47% | 44% | 39% | 12% |
 
 The volatility baseline produced no alerts in either basket.
 
 ### What the Results Show
 
-**The only successful warning**
-
-In the Solana Ecosystem basket, a shape alert on October 9 preceded a 23% decline on October 18 by nine days.
-
-The other five shape alerts in this basket were false alarms.
-
-**The most promising exploratory result**
-
-Before the evaluated ecosystem crashes, the shape score averaged 68, compared with 44 on ordinary days.
-
-Only 9% of the 2,000 random samples produced an equal or higher average.
-
-This is an interesting result to investigate further, but three evaluated crashes are not enough to establish predictive performance or statistical significance.
-
 **The Meme basket**
 
-The shape signal did not warn before either evaluated crash.
+No signal warned before either evaluated crash. The closest case was the November 14 decline of 35%, when the shape score rose from 3 to 68 without crossing the 95 alert line.
 
-The closest case was the November 14 decline of 35%, when the shape score increased from 3 to 68 without crossing the 95 alert threshold.
+**The Ecosystem basket**
 
-**The Network signal**
+The shape signal warned before two of three evaluated crashes, with three false alarms out of six alerts. Read closely, the two warnings are weaker than the count suggests:
 
-The network measurement did not produce a successful warning in the evaluated crashes.
+- The October 16 alert came 13 days before the 25% decline of October 29. It is one of five weekly alerts between October 2 and October 30: the score stayed near the top for the whole month, so the warning reflects a long tense period more than a precise call.
+- The May 16 alert came one day before the 17% decline of May 17, too late to act on.
 
-The absence of false alarms in the ecosystem network series should also be read alongside its absence of alerts.
+The network coupling averaged 38 in the two weeks before the ecosystem crashes, against 26 on ordinary days; 12% of random samples matched it. With three crashes this is exploratory evidence, not statistical significance and not demonstrated predictive ability.
+
+### Sensitivity to Basket Composition
+
+The ecosystem results depend heavily on which twelve tokens are in the basket. On December 14, 2026 the agent rebuilt the ecosystem basket twice under the same rules, an hour apart, and the market-cap ranking had moved: JTO was in the first basket and DBR replaced it in the second. That one swap changed the results:
+
+| Ecosystem basket | With JTO (16:26 UTC) | With DBR (17:12 UTC) |
+|---|---:|---:|
+| Crashes warned by shape | 1 of 3 | 2 of 3 |
+| Shape false alarms | 5 of 6 | 3 of 6 |
+| Random samples matching the shape mean | 9% | 39% |
+| Random samples matching the network mean | 43% | 12% |
+
+A result that moves this much when one token out of twelve changes is not robust. This is why the composition is now fixed per rules version, and why none of these figures should be read as evidence of predictive ability. The composition kept is the second one, the one live when the rule was introduced; it was not chosen for its results.
 
 ### Event Study
 
@@ -473,7 +475,7 @@ It does not require a separate application server or database.
 
 Every cycle performs the following operations:
 
-1. Rebuilds baskets when the stored ones are more than 20 hours old or the selection rules changed version.
+1. Chooses the basket tokens when there is no stored basket or the selection rules changed version; otherwise keeps the same tokens and refreshes their daily closes every 20 hours.
 2. Collects historical and live token prices.
 3. Retrieves Solana DEX liquidity and volume.
 4. Calculates shape, network, and volatility measurements.
@@ -935,6 +937,8 @@ The recorded price checks closely matched the public CoinGecko API:
 | JUP | $0.1974 | $0.1970 |
 | JTO | $0.1598 | $0.1595 |
 
+JTO was in the ecosystem basket at the time of this check; it was later replaced by DBR (see [Sensitivity to Basket Composition](#sensitivity-to-basket-composition)).
+
 The basket reserves at the time of validation were:
 
 | Basket | Total DEX reserves |
@@ -983,11 +987,13 @@ A synthetic price series with repeated reversals is rejected, while an ordinary 
 
 ### Historical Record Integrity
 
-The browser checks every record in the ledger, not only the latest ones. On December 14, 2026 it reported: 44 of 50 records verified, 2 known incidents, 0 unexplained mismatches, and 4 early records that were never signed.
+The browser checks every record in the ledger, not only the latest ones. On December 14, 2026 at 17:16 UTC it reported: 54 of 61 records verified, 3 known incidents, 0 unexplained mismatches, and 4 early records that were never signed.
 
 The two known incidents have a precise cause. While the agent was being updated, an old and a new copy ran at the same time. At 15:32 UTC each basket received two readings, signed 5 seconds apart, with the same file name, because names only carried hours and minutes. The second reading overwrote the first one's file. The second reading verifies against Solana; the first cannot be checked any more because its file is gone. Both Memo transactions remain on chain.
 
-The fix: file names now include seconds, and only one agent runs.
+A third record has the same cause, found later: agent processes started before the update were still running with older code. At 16:34 UTC two of them signed a meme reading in the same second; the file on the site matches the other signature, which verifies. Between 16:34 and 17:03 UTC these old copies also published readings built with older basket rules.
+
+The fixes: file names include seconds, and the agent takes a lock (`.agent.lock`, holding its process id) and refuses to start while another copy is running.
 
 The two records stay in the ledger for transparency. They are listed in `public/data/incidents.json`, identified by transaction signature, so any change to that list is visible in the Git history. The website labels them "Known incident" in amber, with the explanation and links to both transactions. The red "Mismatch" label is reserved for differences without an explanation; there are none.
 
@@ -1012,6 +1018,10 @@ Tokens that collapsed or disappeared from the categories are not necessarily rep
 This can make historical declines appear less severe than they actually were.
 
 Correcting this requires historical category membership data that the current API workflow does not provide.
+
+### Small, Fragile Sample
+
+Each basket has two or three judged crashes, and swapping one token out of twelve changed the ecosystem backtest substantially (see [Sensitivity to Basket Composition](#sensitivity-to-basket-composition)). The figures describe this sample; they are not evidence that the method predicts crashes.
 
 ### Relative Scores
 

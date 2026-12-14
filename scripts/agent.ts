@@ -16,7 +16,7 @@ import { marketsByIds } from './lib/coingecko.ts';
 import { analyze } from './lib/analyze.ts';
 import { attachLiquidity } from './lib/liquidity.ts';
 import { updateForecasts } from './lib/forecasts.ts';
-import { fetchSector } from './fetch.ts';
+import { fetchSector, refreshSector } from './fetch.ts';
 import { explorerTx, getBalance, loadKeypair, sendMemo } from './lib/solana.ts';
 import type { RawSector } from './lib/series.ts';
 import type { LedgerEntry, SectorOutput, SismoData } from '../shared/types.ts';
@@ -36,14 +36,19 @@ function log(msg: string): void {
 
 async function loadRaw(sectorId: string): Promise<RawSector> {
   const path = `data/raw/${sectorId}.json`;
-  const fresh = existsSync(path) && Date.now() - statSync(path).mtimeMs < RAW_MAX_AGE_H * 3600e3;
-  if (fresh) {
-    const raw = JSON.parse(readFileSync(path, 'utf8')) as RawSector;
-    if (raw.basketVersion === BASKET_VERSION) return raw;
-  }
-  log(`Refreshing daily history for ${sectorId} from CoinGecko`);
+  const stored = existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as RawSector) : null;
   mkdirSync('data/raw', { recursive: true });
-  const raw = await fetchSector(sectorId);
+  // New rules version, or no basket yet: choose the tokens.
+  if (!stored || stored.basketVersion !== BASKET_VERSION) {
+    log(`Building the ${sectorId} basket from CoinGecko (rules v${BASKET_VERSION})`);
+    const raw = await fetchSector(sectorId);
+    writeFileSync(path, JSON.stringify(raw));
+    return raw;
+  }
+  // Same rules: keep the tokens, refresh their daily closes once they are old.
+  if (Date.now() - statSync(path).mtimeMs < RAW_MAX_AGE_H * 3600e3) return stored;
+  log(`Refreshing daily closes for the ${sectorId} basket (same ${stored.coins.length} tokens)`);
+  const raw = await refreshSector(stored);
   writeFileSync(path, JSON.stringify(raw));
   return raw;
 }
