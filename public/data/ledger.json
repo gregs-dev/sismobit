@@ -668,5 +668,25 @@
   "hash": "a20c516468cb2fd6797f2b23305398baa232e59b9357c88d7055c1a1adfa275f",
   "file": "data/readings/ecosystem/20261214-191330.json",
   "signature": "2XsLEj9WEr3SVLhv9Eb7oraEyMPP1GSu8ESc3LbsGLXfaiq9f1YCLWdivc25VAoKW1q9dceXu3mRgKrnLhE9jYTT"
+ },
+ {
+  "sector": "memes",
+  "at": "2026-12-14T20:13:55.706Z",
+  "score": 12.92,
+  "state": "quiet",
+  "alert": false,
+  "hash": "0095b9ece880dce396e9f3b4d100d9fac737501b48f5eff10cb728a0229632d8",
+  "file": "data/readings/memes/20261214-201414.json",
+  "signature": "31JtfMX74cZufWduBkP5PUSsbqRbiZGtpgfMUyTbbweyMZTmsyxFk6JBR2v3WVEEpq7DrkHh8NFt6nVqDanQBS68"
+ },
+ {
+  "sector": "ecosystem",
+  "at": "2026-12-14T20:14:11.448Z",
+  "score": 19.08,
+  "state": "quiet",
+  "alert": false,
+  "hash": "ee88ae07f9eae219f0d5df1463109903d6c42fe5e0bc0110828ec5b6d887aa11",
+  "file": "data/readings/ecosystem/20261214-201414.json",
+  "signature": "3Tqs6MdedV5V1L8Qhd9CDviu4nmFqix42uEcCp2euJHFERnfFiRkaNKQNEd31cwAi4xGkAs3h4YuhgrP6aa1MVos"
  }
 ]
