@@ -110,3 +110,11 @@ export function joinParts(parts: MessagePart[]): Uint8Array {
   }
   return out;
 }
+
+/**
+ * A full legacy transaction with empty signature slots, the form wallets
+ * expect when they are asked to sign and send it.
+ */
+export function unsignedTransaction(message: Uint8Array, signers = 1): Uint8Array {
+  return Uint8Array.from([...compactU16(signers), ...new Uint8Array(64 * signers), ...message]);
+}

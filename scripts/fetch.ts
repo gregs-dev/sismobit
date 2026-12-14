@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { env, requireCoingeckoKey } from './lib/env.ts';
 import { callCount, categoryList, coinDetail, dailyChart, marketsByCategory } from './lib/coingecko.ts';
 import { BASKET_VERSION, EXCLUDED_SYMBOLS, METHOD, SECTORS } from './lib/config.ts';
-import { correlation, logReturns, std, toDailyCloses, type CoinHistory, type RawSector } from './lib/series.ts';
+import { correlation, lag1Autocorrelation, logReturns, std, toDailyCloses, type CoinHistory, type RawSector } from './lib/series.ts';
 
 // Demo keys reach back 365 days; paid keys can read two years.
 const DAYS = env.coingeckoPlan === 'pro' ? 730 : 365;
@@ -37,7 +37,8 @@ export async function fetchSector(sectorId: string): Promise<RawSector> {
   const candidates = rows.filter(
     (r) =>
       !EXCLUDED_SYMBOLS.has(r.symbol.toLowerCase()) &&
-      !/wrapped|bridged|staked|liquid staking|stake pool|\busd\b|dollar|gold|yield|xstock|tokenized/i.test(r.name),
+      // The id is checked too: Sanctum Infinity is named neutrally but listed as socean-staked-sol.
+      !/wrapped|bridged|staked|liquid staking|stake pool|\busd\b|dollar|gold|yield|xstock|tokenized/i.test(`${r.name} ${r.id}`),
   );
 
   const excluded = new Set<string>();
@@ -73,6 +74,10 @@ export async function fetchSector(sectorId: string): Promise<RawSector> {
     const returns = logReturns(dates.map((d) => closes[d]));
     if (std(returns) < 0.01) {
       console.log(`  skip ${row.symbol.toUpperCase().padEnd(8)} price barely moves (pegged)`);
+      continue;
+    }
+    if (lag1Autocorrelation(returns) < -0.3) {
+      console.log(`  skip ${row.symbol.toUpperCase().padEnd(8)} price snaps back day to day (unreliable pricing)`);
       continue;
     }
     const twin = chosen.find((c) => correlation(c.returns, returns) > 0.97);

@@ -17,7 +17,8 @@
     "wallet": "node scripts/wallet.ts",
     "agent": "node scripts/agent.ts",
     "agent:once": "node scripts/agent.ts --once",
-    "test": "node scripts/test.ts"
+    "test": "node scripts/test.ts",
+    "fund": "node scripts/fund.ts"
   },
   "dependencies": {
     "react": "^19.1.0",

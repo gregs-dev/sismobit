@@ -1,119 +1,94 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import type { SectorOutput, SismoData } from '../shared/types.ts';
-import { Cloud } from './Cloud.tsx';
+import { CloudCanvas } from './CloudCanvas.tsx';
 import { Chart } from './Chart.tsx';
 import { Proof } from './Proof.tsx';
 import { ShapeLab } from './ShapeLab.tsx';
 import { ProofLab } from './ProofLab.tsx';
 import { ForecastPanel } from './Forecast.tsx';
-import { Drivers, EventChart, LiquidityView, eventSentence } from './Extra.tsx';
-import { ago, fmtDate, fmtPct, fmtScore, loadData, scoreAt, type Scene, type Theme } from './lib.ts';
+import { NetMap } from './NetMap.tsx';
+import { AgentLog, CrashStory, pickCrash } from './Story.tsx';
+import { ComparePanel } from './Compare.tsx';
+import { Drivers, EventChart, LiquidityView, eventSentence, fmtUsd } from './Extra.tsx';
+import { ago, fmtDate, fmtPct, fmtScore, loadData, scoreAt } from './lib.ts';
 
-type SectionId =
-  | 'hero'
-  | 'shape'
-  | 'lab'
-  | 'drivers'
-  | 'seismo'
-  | 'scrub'
-  | 'evidence'
-  | 'liquidity'
-  | 'sectors'
-  | 'proof'
-  | 'prooflab'
-  | 'forecast'
-  | 'agent';
-
-interface Look {
-  theme: Theme;
-  anchorX: number;
-  anchorY: number;
-  size: number;
-  opacity: number;
-  mesh: boolean;
+function Logo() {
+  return (
+    <svg className="logo-mark" viewBox="0 0 28 28" aria-hidden="true">
+      <rect width="28" height="28" rx="8" fill="#111" />
+      {Array.from({ length: 8 }, (_, i) => {
+        const a = (i / 8) * Math.PI * 2;
+        return <circle key={i} cx={14 + Math.cos(a) * 7.5} cy={14 + Math.sin(a) * 7.5} r={1.5} fill="#fff" />;
+      })}
+      <path d="M6.5 14a7.5 7.5 0 0 1 15 0" fill="none" stroke="#c8f53a" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  );
 }
 
-const LOOKS: Record<SectionId, Look> = {
-  hero: { theme: 'dark', anchorX: 0.72, anchorY: 0.46, size: 1.2, opacity: 1, mesh: false },
-  shape: { theme: 'light', anchorX: 0.78, anchorY: 0.3, size: 0.95, opacity: 0.95, mesh: true },
-  lab: { theme: 'dark', anchorX: 0.5, anchorY: 0.5, size: 1, opacity: 0, mesh: false },
-  drivers: { theme: 'dark', anchorX: 0.86, anchorY: 0.26, size: 0.62, opacity: 0.75, mesh: true },
-  seismo: { theme: 'light', anchorX: 0.88, anchorY: 0.17, size: 0.42, opacity: 0.6, mesh: false },
-  scrub: { theme: 'dark', anchorX: 0.5, anchorY: 0.56, size: 1.25, opacity: 1, mesh: true },
-  evidence: { theme: 'light', anchorX: 0.84, anchorY: 0.26, size: 0.62, opacity: 0.55, mesh: false },
-  liquidity: { theme: 'navy', anchorX: 0.86, anchorY: 0.24, size: 0.6, opacity: 0.45, mesh: false },
-  sectors: { theme: 'light', anchorX: 0.5, anchorY: 0.5, size: 1.9, opacity: 0.25, mesh: true },
-  proof: { theme: 'dark', anchorX: 0.82, anchorY: 0.3, size: 0.75, opacity: 0.6, mesh: false },
-  prooflab: { theme: 'light', anchorX: 0.9, anchorY: 0.2, size: 0.4, opacity: 0.25, mesh: false },
-  forecast: { theme: 'dark', anchorX: 0.88, anchorY: 0.22, size: 0.55, opacity: 0.5, mesh: true },
-  agent: { theme: 'navy', anchorX: 0.86, anchorY: 0.3, size: 0.6, opacity: 0.4, mesh: false },
+const STATE_WORD: Record<string, string> = {
+  warming: 'Warming up',
+  quiet: 'Quiet',
+  tense: 'Tense',
+  tearing: 'Tearing',
 };
 
-const ORDER: SectionId[] = [
-  'hero',
-  'shape',
-  'lab',
-  'seismo',
-  'scrub',
-  'evidence',
-  'drivers',
-  'liquidity',
-  'sectors',
-  'proof',
-  'prooflab',
-  'forecast',
-  'agent',
-];
-
-function Mark() {
+function Dashes() {
   return (
-    <svg className="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
-      {Array.from({ length: 9 }, (_, i) => {
-        const a = (i / 9) * Math.PI * 2;
-        return <circle key={i} cx={12 + Math.cos(a) * 8} cy={12 + Math.sin(a) * 8} r={1.4} fill="currentColor" />;
-      })}
-      <path d="M4 12a8 8 0 0 1 16 0" fill="none" stroke="#c8f53a" strokeWidth="2" strokeLinecap="round" />
-    </svg>
+    <div className="dashes reveal d1" aria-hidden="true">
+      <i className="on" />
+      <i />
+      <i />
+    </div>
   );
 }
 
-function Spark({ sector }: { sector: SectorOutput }) {
-  const vals = sector.days.slice(-140).map((d) => d.score);
-  const n = vals.length;
-  let d = '';
-  let pen = false;
-  vals.forEach((v, i) => {
-    if (v === null) {
-      pen = false;
-      return;
-    }
-    d += `${pen ? 'L' : 'M'}${((i / (n - 1)) * 300).toFixed(1)},${(60 - (v / 100) * 56).toFixed(1)}`;
-    pen = true;
+/** Rows of the real basket tokens drifting across the dark band. */
+function TokenRiver({ data }: { data: SismoData }) {
+  const coins = data.sectors.flatMap((s) => s.coins);
+  const rows = [0, 1, 2, 3].map((r) => {
+    const list = coins.filter((_, i) => i % 4 === r);
+    return [...list, ...list, ...list, ...list];
   });
   return (
-    <svg className="spark" viewBox="0 0 300 64" preserveAspectRatio="none" aria-hidden="true">
-      <path d={d} />
-    </svg>
+    <div className="river" aria-hidden="true">
+      {rows.map((row, r) => (
+        <div className={`river-row ${r % 2 ? 'rev' : ''}`} key={r} style={{ animationDuration: `${60 + r * 14}s` }}>
+          {row.map((c, i) => (
+            <span className="river-chip" key={`${c.id}-${i}`}>
+              {c.image ? <img src={c.image} alt="" loading="lazy" /> : null}
+              {c.symbol}
+              {c.change24h !== null && (
+                <em className={c.change24h < 0 ? 'down' : 'up'}>
+                  {`${c.change24h > 0 ? '+' : ''}${c.change24h.toFixed(1)}%`}
+                </em>
+              )}
+            </span>
+          ))}
+        </div>
+      ))}
+    </div>
   );
 }
 
-function HeroTrace({ sector }: { sector: SectorOutput }) {
-  const vals = sector.days.map((d) => d.score);
-  const n = vals.length;
-  let d = '';
-  let pen = false;
-  vals.forEach((v, i) => {
-    if (v === null) {
-      pen = false;
-      return;
-    }
-    d += `${pen ? 'L' : 'M'}${((i / (n - 1)) * 1000).toFixed(1)},${(96 - (v / 100) * 92).toFixed(1)}`;
-    pen = true;
-  });
+interface AlertProps {
+  tag: string;
+  time: string;
+  quote: string;
+  note?: string;
+  style?: CSSProperties;
+  className?: string;
+}
+
+function AlertCard({ tag, time, quote, note, style, className = '' }: AlertProps) {
   return (
-    <svg className="hero-trace" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
-      <path key={sector.id} d={d} vectorEffect="non-scaling-stroke" />
-    </svg>
+    <div className={`alert-card ${className}`} style={style}>
+      <div className="alert-top">
+        <span className="chip">{tag}</span>
+        <span>{time}</span>
+      </div>
+      <div className="alert-quote">{quote}</div>
+      {note && <div className="alert-note">{note}</div>}
+    </div>
   );
 }
 
@@ -121,19 +96,13 @@ export function App() {
   const [data, setData] = useState<SismoData | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [sectorId, setSectorId] = useState('memes');
-  const [active, setActive] = useState<SectionId>('hero');
-  const [hoverEnd, setHoverEnd] = useState<number | null>(null);
   const [scrubEnd, setScrubEnd] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [stopAt, setStopAt] = useState<number | null>(null);
+  const [pinned, setPinned] = useState<number | null>(null);
+  useEffect(() => setPinned(null), [sectorId]);
   const [tick, setTick] = useState(0);
 
-  const scene = useRef<Scene>({
-    sector: null,
-    end: 0,
-    ...LOOKS.hero,
-  });
-
-  // Data, refreshed every minute while the agent keeps writing.
   useEffect(() => {
     let alive = true;
     const pull = async () => {
@@ -151,94 +120,71 @@ export function App() {
     };
   }, []);
 
-  const sector = useMemo(
+  const sector: SectorOutput | null = useMemo(
     () => data?.sectors.find((s) => s.id === sectorId) ?? data?.sectors[0] ?? null,
     [data, sectorId],
   );
   const W = data?.method.window ?? 40;
   const liveEnd = sector ? sector.points.length - 1 : 0;
   const firstEnd = W - 1;
-  const scrubAt = scrubEnd ?? liveEnd;
+  const scrubAt = Math.min(scrubEnd ?? liveEnd, liveEnd);
 
-  // Which screen sits in the middle of the viewport.
+  // Fade-in of blocks as they scroll into view.
   useEffect(() => {
     const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) if (e.isIntersecting) setActive(e.target.id as SectionId);
-      },
-      { rootMargin: '-50% 0px -50% 0px' },
-    );
-    ORDER.forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) io.observe(el);
-    });
-    return () => io.disconnect();
-  }, [loaded]);
-
-  // Fade-in of text blocks.
-  useEffect(() => {
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) if (e.isIntersecting) e.target.classList.add('in');
-      },
-      { threshold: 0.15 },
+      (entries) => entries.forEach((e) => e.isIntersecting && e.target.classList.add('in')),
+      { threshold: 0.12 },
     );
     document.querySelectorAll('.reveal:not(.in)').forEach((el) => io.observe(el));
     return () => io.disconnect();
   });
 
-  // Feed the background.
-  const bestEnd = useMemo(() => {
-    if (!sector?.evaluation.best) return null;
-    const i = sector.days.findIndex((d) => d.date === sector.evaluation.best?.alertDate);
-    return i >= 0 ? i : null;
-  }, [sector]);
-
-  useEffect(() => {
-    const look = LOOKS[active];
-    let end = liveEnd;
-    if (active === 'seismo' && hoverEnd !== null) end = Math.max(firstEnd, hoverEnd);
-    if (active === 'scrub') end = scrubAt;
-    if (active === 'evidence' && bestEnd !== null) end = Math.max(firstEnd, bestEnd);
-    scene.current = { ...look, sector, end };
-    document.documentElement.dataset.theme = look.theme;
-  }, [active, sector, hoverEnd, scrubAt, bestEnd, liveEnd, firstEnd]);
-
-  // Play through the year.
   useEffect(() => {
     if (!playing || !sector) return;
     const id = setInterval(() => {
       setScrubEnd((e) => {
         const next = (e ?? firstEnd) + 1;
-        if (next >= liveEnd) {
+        const end = Math.min(stopAt ?? liveEnd, liveEnd);
+        if (next >= end) {
           setPlaying(false);
-          return liveEnd;
+          setStopAt(null);
+          return end;
         }
         return next;
       });
-    }, 90);
+    }, stopAt !== null ? 260 : 90);
     return () => clearInterval(id);
-  }, [playing, sector, firstEnd, liveEnd]);
+  }, [playing, sector, firstEnd, liveEnd, stopAt]);
 
-  const onHover = useCallback((i: number | null) => setHoverEnd(i), []);
-
+  const onHover = useCallback(() => {}, []);
+  const replayRange = (from: number, to: number) => {
+    setScrubEnd(Math.max(firstEnd, from));
+    setStopAt(to);
+    document.getElementById('replay')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // Start once the scroll has landed, so the weeks play on screen.
+    setTimeout(() => setPlaying(true), 900);
+  };
   const startPlay = () => {
+    setStopAt(null);
     if (scrubAt >= liveEnd) setScrubEnd(firstEnd);
     setPlaying((p) => !p);
   };
 
   const ev = sector?.evaluation;
-  // The crash whose run-up moved the score the most, alert or not.
   const closest = useMemo(() => {
     const list = (ev?.precursors ?? []).filter((p) => p.peak !== null);
     if (!list.length) return null;
     const pick = list.reduce((a, b) => ((b.peak ?? 0) - (b.from ?? 0) > (a.peak ?? 0) - (a.from ?? 0) ? b : a));
     return (pick.peak ?? 0) > (pick.from ?? 0) ? pick : null;
   }, [ev]);
+
   const scrubDate = sector ? (scrubAt >= liveEnd ? sector.live.at : sector.days[scrubAt]?.date) : null;
   const scrubScore = sector ? scoreAt(sector, scrubAt) : null;
-  const scrubIndex = sector ? (scrubAt >= liveEnd ? (sector.days.at(-1)?.index ?? 1) * (1 + sector.live.basketChange) : sector.days[scrubAt]?.index ?? 1) : 1;
-
+  const scrubIndex = sector
+    ? scrubAt >= liveEnd
+      ? (sector.days.at(-1)?.index ?? 1) * (1 + sector.live.basketChange)
+      : (sector.days[scrubAt]?.index ?? 1)
+    : 1;
   const scrubPull = sector
     ? (scrubAt >= liveEnd
         ? sector.live.drivers.slice(0, 2).map((d) => [d.coin, d.share] as [number, number])
@@ -249,190 +195,289 @@ export function App() {
         .join(' ')
     : '';
 
-  const better = (a: number | null, b: number | null, higher = true) =>
-    a !== null && b !== null && (higher ? a > b : a < b);
+  const better = (a: number, b: number) => a > b;
+  const topDriver = sector?.live.drivers[0];
+  const thinnest = useMemo(() => {
+    const L = sector?.liquidity;
+    if (!L) return null;
+    const t = [...L.tokens].filter((x) => x.depth !== null).sort((a, b) => (a.depth ?? 1) - (b.depth ?? 1))[0];
+    const c = sector?.coins.find((x) => x.id === t?.id);
+    return t && c ? { c, t } : null;
+  }, [sector]);
+  const totalTokens = data ? data.sectors.reduce((t, s) => t + s.coins.length, 0) : 24;
+
+  const tabs =
+    data && data.sectors.length > 1 ? (
+      <div className="tabs" role="group" aria-label="Basket">
+        {data.sectors.map((s) => (
+          <button key={s.id} aria-pressed={s.id === sector?.id} onClick={() => setSectorId(s.id)}>
+            {s.id === 'memes' ? 'Tokens' : 'Ecosystem'}
+          </button>
+        ))}
+      </div>
+    ) : null;
 
   return (
     <>
-      <Cloud scene={scene} windowSize={W} />
-      <div className="grain" />
-
       <header className="nav">
-        <a className="brand" href="#hero">
-          <Mark />
+        <a className="brand" href="#top">
+          <Logo />
           SismoBit
         </a>
+        <nav className="nav-links" aria-label="Sections">
+          <a href="#how">How it works</a>
+          <a href="#reading">The reading</a>
+          <a href="#case">Case</a>
+          <a href="#lab">Lab</a>
+          <a href="#proof">Proof</a>
+          <a href="#agent">Agent</a>
+        </nav>
         <div className="nav-right">
-          {data && <span className="live-dot">Live, updated {ago(data.generatedAt)}</span>}
-          {data && data.sectors.length > 1 && (
-            <div className="switch" role="group" aria-label="Basket">
-              {data.sectors.map((s) => (
-                <button key={s.id} aria-pressed={s.id === sector?.id} onClick={() => setSectorId(s.id)}>
-                  {s.id === 'memes' ? 'Tokens' : 'Ecosystem'}
-                </button>
-              ))}
-            </div>
-          )}
+          {data && <span className="live">Live, {ago(data.generatedAt)}</span>}
+          <a className="btn dark" href="#forecast">
+            Sign your call <i className="btn-dot" />
+          </a>
         </div>
       </header>
 
-      <main>
-        <section className="screen" id="hero">
-          <p className="eyebrow reveal">Solana market seismograph</p>
-          <h1 className="title reveal d1">
-            <span>The market has a shape.</span>
-            <span>
-              Does it <em>tear</em> before it falls?
-            </span>
-          </h1>
-          <p className="lede reveal d2">
-            An agent reads CoinGecko prices for two Solana baskets every hour, measures the geometry of the last
-            forty days and signs each reading on Solana, so the answer is tested in public, misses included.
-          </p>
-          {sector ? (
-            <div className="hero-reading reveal d3">
-              <div className="big-number">
-                {fmtScore(sector.live.score)}
-                <small>/100</small>
-              </div>
-              <div className="reading-meta">
-                <span className="state">{sector.live.state}</span>
-                <span>{sector.name} instability, read {ago(sector.live.at)}</span>
-                <span>Basket {fmtPct(sector.live.basketChange, 2)} since the daily close</span>
-              </div>
+      <main id="top">
+        <section className="hero">
+          <div className="hero-copy">
+            <h1 className="display xl reveal">
+              The Solana market
+              <br />
+              has a <mark>shape.</mark>
+              <br />
+              Does it tear
+              <br />
+              before it falls?
+            </h1>
+            <Dashes />
+            <p className="lead reveal d1">
+              SismoBit reads CoinGecko prices for two Solana baskets every hour, measures the geometry of the last forty
+              days and signs every reading on Solana, so the answer is tested in public.
+            </p>
+            <div className="hero-cta reveal d2">
+              <a className="btn dark" href="#reading">
+                See today's reading <i className="btn-dot" />
+              </a>
+              <a className="btn ghost" href="#forecast">
+                Sign a forecast
+              </a>
             </div>
-          ) : (
-            loaded && (
-              <p className="empty reveal d3">
+            <p className="micro reveal d3">
+              Data provided by{' '}
+              <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">
+                CoinGecko
+              </a>
+              . Readings signed on Solana Devnet. Not financial advice.
+            </p>
+            {!sector && loaded && (
+              <p className="micro">
                 Waiting for the first reading. Run <code>npm run agent:once</code> and refresh.
               </p>
-            )
-          )}
-          {sector && <HeroTrace sector={sector} />}
-        </section>
+            )}
+          </div>
 
-        <section className="screen" id="shape">
-          <p className="eyebrow reveal">How it reads the market</p>
-          <h2 className="title reveal d1">
-            <span>Every day is a point.</span>
-            <span>
-              Forty make a <em>shape.</em>
-            </span>
-          </h2>
-          <div className="split" style={{ marginTop: 8 }}>
-            <div>
-              <p className="lede reveal d2">
-                Each dot in the background is one real day of the basket: the returns of {sector?.coins.length ?? 12}{' '}
-                tokens placed in a {sector?.coins.length ?? 12}-dimensional space and projected here to three. In calm
-                weeks the days gather in a tight cloud.
-              </p>
-              <p className="lede reveal d2" style={{ marginTop: 18 }}>
-                When the market starts to swing back and forth, the cloud opens into <strong>loops</strong>. SismoBit
-                counts how many appear and how long they survive across every scale, using persistent homology from
-                topological data analysis. The highlighted ring is the strongest loop today.
-              </p>
+          <div className="hero-grid reveal d1">
+            <div className="tile tile-cloud">
+              <CloudCanvas sector={sector} end={liveEnd} windowSize={W} dark zoom={1.05} />
+              <span className="tile-label">Last 40 days, one dot per day</span>
+            </div>
+            <div className="tile tile-lime">
+              <span className="tile-label">{sector?.name ?? 'Basket'}</span>
+              <div className="tile-score">
+                {sector ? fmtScore(sector.live.score) : '—'}
+                <small>/100</small>
+              </div>
+              <div className="tile-state">{sector ? STATE_WORD[sector.live.state] : ''}</div>
+              {tabs}
+            </div>
+            <div className="tile tile-navy">
+              <span className="tile-label">Token network</span>
+              {sector && <NetMap sector={sector} end={liveEnd} compact />}
+              <span className="tile-foot">
+                {sector ? `${sector.live.links.length} links · coupling ${fmtScore(sector.live.netScore)}` : ''}
+              </span>
             </div>
             {sector && (
-              <div className="right-col reveal d3">
-                <div className="facts">
-                  <div>
-                    <div className="fact-label">Tokens</div>
-                    <div className="fact-value">{sector.coins.length}</div>
-                  </div>
-                  <div>
-                    <div className="fact-label">Window</div>
-                    <div className="fact-value">{W} days</div>
-                  </div>
-                  <div>
-                    <div className="fact-label">Loops now</div>
-                    <div className="fact-value">{sector.live.loops.length}</div>
-                  </div>
-                  <div>
-                    <div className="fact-label">Strongest loop lives</div>
-                    <div className="fact-value">
-                      {sector.live.loops[0]
-                        ? (sector.live.loops[0].death - sector.live.loops[0].birth).toFixed(3)
-                        : '0'}
-                    </div>
-                  </div>
-                </div>
-                <div className="coins">
-                  {sector.coins.map((c) =>
-                    c.image ? (
-                      <img key={c.id} className="coin" src={c.image} alt={c.symbol} title={`${c.name} (${c.symbol})`} loading="lazy" />
-                    ) : null,
-                  )}
-                </div>
-              </div>
+              <AlertCard
+                className="hero-alert"
+                tag="Reading"
+                time={`${ago(sector.live.at)} · signed`}
+                quote={
+                  topDriver
+                    ? `${sector.coins[topDriver.coin]?.symbol} is pulling ${Math.round(topDriver.share * 100)}% of the shape.`
+                    : 'No loop in today’s window.'
+                }
+                note={`Basket ${fmtPct(sector.live.basketChange, 2)} since the daily close.`}
+              />
             )}
           </div>
         </section>
 
-        <section className="screen" id="lab">
-          <p className="eyebrow reveal">Try the method yourself</p>
-          <h2 className="title reveal d1">
-            <span>Build a market.</span>
-            <span>
-              Watch it form <em>loops.</em>
-            </span>
-          </h2>
-          <p className="lede reveal d2">
-            Here each day is a point: how much token A and token B moved. Click to add days, or pick a scenario. Then
-            grow the bubbles: when two touch, the days connect; when connections close a ring, a loop is born; when the
-            ring fills in, it dies. The barcode on the right is the record of those lives, the same object the agent
-            measures every hour.
-          </p>
-          <div className="reveal d3">
-            <ShapeLab sector={sector} />
+        {data && sector && (
+          <section className="band dark storyband">
+            <p className="eyebrow">Right now</p>
+            <h2 className="display">
+              Every hour, {totalTokens} tokens move.
+              <br />
+              <span className="dim">Nobody watches them all.</span>
+            </h2>
+            <TokenRiver data={data} />
+            <div className="story-cards">
+              <AlertCard
+                className="reveal"
+                tag={STATE_WORD[sector.live.state]}
+                time={sector.name}
+                quote={`Instability ${fmtScore(sector.live.score)} out of 100.`}
+                note="Shape of the last forty days against its own past."
+              />
+              <AlertCard
+                className="reveal d1"
+                tag="Network"
+                time={`${sector.live.links.length} links`}
+                quote={
+                  sector.live.netScore === null
+                    ? 'Network reading arrives with the next cycle.'
+                    : `Coupling ${fmtScore(sector.live.netScore)}. ${
+                        sector.live.netScore >= 90 ? 'Tokens are moving as one block.' : 'Tokens are moving on their own.'
+                      }`
+                }
+                note="Forman-Ricci curvature of the token network."
+              />
+              {thinnest && (
+                <AlertCard
+                  className="reveal d2"
+                  tag="Exit"
+                  time="on-chain"
+                  quote={`Thinnest exit: ${thinnest.c.symbol}, ${fmtUsd(thinnest.t.reserve)} in pools.`}
+                  note={`About ${((thinnest.t.depth ?? 0) * 100).toFixed(2)}% of its market cap.`}
+                />
+              )}
+            </div>
+            <p className="lead dim">
+              SismoBit watches them for you and writes down what it sees, every hour, before anyone knows what happens next.
+            </p>
+          </section>
+        )}
+
+        <section className="band" id="how">
+          <div className="head-row">
+            <div>
+              <p className="eyebrow">How it works</p>
+              <h2 className="display">
+                Three steps.
+                <br />
+                Every one of them public.
+              </h2>
+            </div>
+            <div className="step-index" aria-hidden="true">
+              <span>01</span>
+              <i />
+              <span>02</span>
+              <i />
+              <span>03</span>
+            </div>
+          </div>
+          <div className="step-cards">
+            <article className="step-card lime reveal">
+              <div className="step-num">01</div>
+              <div className="coin-stack">
+                {(sector?.coins ?? []).slice(0, 7).map((c) => (c.image ? <img key={c.id} src={c.image} alt={c.symbol} /> : null))}
+              </div>
+              <h3>Read the market.</h3>
+              <p>Baskets built from CoinGecko categories. A year of daily closes, live prices every hour.</p>
+            </article>
+            <article className="step-card dark reveal d1">
+              <div className="step-num">02</div>
+              <div className="mini-bars" aria-hidden="true">
+                {[0.92, 0.6, 0.42, 0.24, 0.14].map((v, i) => (
+                  <i key={i} style={{ width: `${v * 90}%`, marginLeft: `${i * 5}%` }} />
+                ))}
+              </div>
+              <h3>Measure the shape.</h3>
+              <p>Forty days become a cloud of points. Loops that survive across scales mean the market is going in circles.</p>
+            </article>
+            <article className="step-card navy reveal d2">
+              <div className="step-num">03</div>
+              <div className="hash-chip">sismobit:v1 | sha256=e3b0c442…</div>
+              <h3>Sign it on Solana.</h3>
+              <p>Every reading is hashed and written to a Memo by the agent's wallet. It cannot be edited later.</p>
+            </article>
           </div>
         </section>
 
-        <section className="screen" id="seismo">
-          <p className="eyebrow reveal">The seismograph</p>
-          <h2 className="title reveal d1">
-            <span>A year of readings,</span>
-            <span>
-              one line you can <em>audit.</em>
-            </span>
-          </h2>
-          {sector ? (
-            <div className="reveal d2">
+        <section className="band soft" id="reading">
+          <div className="head-row">
+            <div>
+              <p className="eyebrow">The reading</p>
+              <h2 className="display">
+                A year of readings,
+                <br />
+                one line you can <mark>audit.</mark>
+              </h2>
+            </div>
+            {tabs}
+          </div>
+          {sector && (
+            <div className="card reveal">
               <Chart sector={sector} alertLine={data?.method.alertPercentile ?? 95} onHover={onHover} />
             </div>
-          ) : null}
+          )}
         </section>
 
-        <section className="screen" id="scrub">
-          <p className="eyebrow reveal">Replay</p>
-          <h2 className="title reveal d1">
-            <span>Drag through the year</span>
-            <span>
-              and watch it <em>tear.</em>
-            </span>
-          </h2>
-          {sector && (
-            <div className="scrub reveal d2" style={{ marginTop: '38vh' }}>
-              <div className="scrub-top">
+        {sector && (
+          <section className="band" id="replay">
+            <div className="head-row">
+              <div>
+                <p className="eyebrow">Replay</p>
+                <h2 className="display">
+                  Drag through the year.
+                  <br />
+                  Watch it <mark>tear.</mark>
+                </h2>
+              </div>
+              {tabs}
+            </div>
+            <div className="replay card dark reveal">
+              <div className="replay-views">
+                <div className="replay-view">
+                  <span className="tile-label">Days</span>
+                  <CloudCanvas sector={sector} end={scrubAt} windowSize={W} dark mesh zoom={1.1} />
+                </div>
+                <div className="replay-view">
+                  <span className="tile-label">Tokens</span>
+                  <NetMap sector={sector} end={scrubAt} compareFrom={pinned} />
+                </div>
+              </div>
+              <div className="replay-bar">
                 <div className="scrub-date">{scrubDate ? fmtDate(scrubDate) : ''}</div>
                 <div className="scrub-stats">
                   <div>
-                    Instability
-                    <b>{fmtScore(scrubScore)}</b>
+                    Instability<b>{fmtScore(scrubScore)}</b>
                   </div>
                   <div>
-                    Basket since start
-                    <b>{fmtPct(scrubIndex - 1)}</b>
+                    Basket<b>{fmtPct(scrubIndex - 1)}</b>
                   </div>
                   <div>
-                    Pulling
-                    <b>{scrubPull || '—'}</b>
+                    Pulling<b>{scrubPull || '—'}</b>
                   </div>
-                  <button className="btn solid" onClick={startPlay}>
+                </div>
+                <div className="replay-actions">
+                  <button
+                    className="btn ghost-dark"
+                    aria-pressed={pinned !== null}
+                    onClick={() => setPinned(pinned === scrubAt ? null : scrubAt)}
+                  >
+                    {pinned === null ? 'Pin this day' : pinned === scrubAt ? 'Unpin' : 'Pin this day instead'}
+                  </button>
+                  <button className="btn lime" onClick={startPlay}>
                     {playing ? 'Pause' : 'Play the year'}
                   </button>
                 </div>
               </div>
-              <div>
+              <div className="range-wrap">
                 <input
                   className="range"
                   type="range"
@@ -446,34 +491,127 @@ export function App() {
                   aria-label="Day"
                 />
                 <div className="ticks">
-                  {sector.alerts.filter((a) => a.i >= firstEnd).map((a) => (
-                    <span key={`a${a.i}`} style={{ left: `${((a.i - firstEnd) / (liveEnd - firstEnd)) * 100}%` }} />
-                  ))}
-                  {sector.crashes.filter((c) => c.i >= firstEnd).map((c) => (
-                    <span className="crash" key={`c${c.i}`} style={{ left: `${((c.i - firstEnd) / (liveEnd - firstEnd)) * 100}%` }} />
-                  ))}
+                  {sector.alerts
+                    .filter((a) => a.i >= firstEnd)
+                    .map((a) => (
+                      <span key={`a${a.i}`} style={{ left: `${((a.i - firstEnd) / (liveEnd - firstEnd)) * 100}%` }} />
+                    ))}
+                  {pinned !== null && pinned >= firstEnd && (
+                    <span className="pin" style={{ left: `${((pinned - firstEnd) / (liveEnd - firstEnd)) * 100}%` }} />
+                  )}
+                  {sector.crashes
+                    .filter((c) => c.i >= firstEnd)
+                    .map((c) => (
+                      <span
+                        className="crash"
+                        key={`c${c.i}`}
+                        style={{ left: `${((c.i - firstEnd) / (liveEnd - firstEnd)) * 100}%` }}
+                      />
+                    ))}
+                </div>
+                <div className="tick-legend">
+                  <span>
+                    <i className="lime" />
+                    Alert
+                  </span>
+                  <span>
+                    <i />
+                    Crash
+                  </span>
+                  {pinned !== null && (
+                    <span>
+                      <i className="pin" />
+                      Pinned day
+                    </span>
+                  )}
                 </div>
               </div>
+              {pinned !== null && pinned !== scrubAt ? (
+                <ComparePanel sector={sector} from={pinned} to={scrubAt} onClear={() => setPinned(null)} />
+              ) : (
+                <p className="replay-hint">
+                  {pinned === null
+                    ? 'Pin a day, then drag to another one to see which loops and links appeared or broke in between.'
+                    : 'Now drag to another day to compare.'}
+                </p>
+              )}
             </div>
-          )}
-        </section>
+          </section>
+        )}
 
-        <section className="screen" id="evidence">
-          <p className="eyebrow reveal">Backtest</p>
-          <h2 className="title reveal d1">
-            <span>We count every miss,</span>
-            <span>
-              not only the <em>hits.</em>
-            </span>
-          </h2>
-          {sector && ev && (
-            <>
-              <table className="compare reveal d2">
+        {sector && (
+          <section className="band soft">
+            <div className="head-row">
+              <div>
+                <p className="eyebrow">Inside today's reading</p>
+                <h2 className="display">
+                  Who pulls the shape,
+                  <br />
+                  and where the <mark>exit</mark> is.
+                </h2>
+              </div>
+              {tabs}
+            </div>
+            <div className="two-cards">
+              <div className="card reveal">
+                <h3 className="card-title">Pulling the shape apart</h3>
+                <p className="card-sub">Share of today's loops explained by each token.</p>
+                <Drivers sector={sector} />
+              </div>
+              <div className="card reveal d1">
+                <h3 className="card-title">On-chain liquidity</h3>
+                <p className="card-sub">Reserve in Solana DEX pools, from CoinGecko's onchain data.</p>
+                <LiquidityView sector={sector} />
+              </div>
+            </div>
+          </section>
+        )}
+
+        {sector && ev && pickCrash(sector, data?.method.horizon ?? 14) && (
+          <section className="band dark storyband" id="case">
+            <div className="head-row">
+              <div>
+                <p className="eyebrow">One crash, up close</p>
+                <h2 className="display">
+                  The shape moved.
+                  <br />
+                  The alarm <mark>{pickCrash(sector, data?.method.horizon ?? 14)?.alertAt != null ? 'rang.' : "didn't."}</mark>
+                </h2>
+              </div>
+              {tabs}
+            </div>
+            <div className="reveal">
+              <CrashStory
+                sector={sector}
+                alertLine={data?.method.alertPercentile ?? 95}
+                horizon={data?.method.horizon ?? 14}
+                onReplay={replayRange}
+              />
+            </div>
+          </section>
+        )}
+
+        {sector && ev && (
+          <section className="band" id="evidence">
+            <div className="head-row">
+              <div>
+                <p className="eyebrow">Backtest</p>
+                <h2 className="display">
+                  We count every miss,
+                  <br />
+                  not only the <mark>hits.</mark>
+                </h2>
+              </div>
+              {tabs}
+            </div>
+            <div className="card reveal">
+              <table className="compare">
                 <thead>
                   <tr>
                     <th>{sector.name}</th>
-                    <th>Shape (SismoBit)</th>
-                    <th>Volatility baseline</th>
+                    <th>Shape</th>
+                    <th>Network</th>
+                    <th>Volatility</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -482,234 +620,151 @@ export function App() {
                     <td className={`num ${better(ev.shape.warned, ev.volatility.warned) ? 'win' : ''}`}>
                       {ev.shape.warned} of {ev.evaluable}
                     </td>
-                    <td className={`num ${better(ev.volatility.warned, ev.shape.warned) ? 'win' : ''}`}>
+                    <td className={`num ${better(ev.network.warned, ev.volatility.warned) ? 'win' : ''}`}>
+                      {ev.network.warned} of {ev.evaluable}
+                    </td>
+                    <td className="num">
                       {ev.volatility.warned} of {ev.evaluable}
                     </td>
                   </tr>
                   <tr>
                     <td>Median warning</td>
                     <td className="num">{ev.shape.medianLead === null ? '—' : `${ev.shape.medianLead} days`}</td>
+                    <td className="num">{ev.network.medianLead === null ? '—' : `${ev.network.medianLead} days`}</td>
                     <td className="num">{ev.volatility.medianLead === null ? '—' : `${ev.volatility.medianLead} days`}</td>
                   </tr>
                   <tr>
                     <td>Alerts raised</td>
                     <td className="num">{ev.shape.alerts}</td>
+                    <td className="num">{ev.network.alerts}</td>
                     <td className="num">{ev.volatility.alerts}</td>
                   </tr>
                   <tr>
                     <td>False alarms</td>
-                    <td className={`num ${better(ev.shape.falseAlarms, ev.volatility.falseAlarms, false) ? 'win' : ''}`}>
-                      {ev.shape.falseAlarms}
-                    </td>
-                    <td className={`num ${better(ev.volatility.falseAlarms, ev.shape.falseAlarms, false) ? 'win' : ''}`}>
-                      {ev.volatility.falseAlarms}
-                    </td>
+                    <td className="num">{ev.shape.falseAlarms}</td>
+                    <td className="num">{ev.network.falseAlarms}</td>
+                    <td className="num">{ev.volatility.falseAlarms}</td>
                   </tr>
                 </tbody>
               </table>
-              <p className="story reveal d3">
+              <p className="story">
                 {ev.best ? (
                   <>
-                    The clearest case: on <em>{fmtDate(ev.best.alertDate)}</em> the shape crossed the{' '}
-                    {data?.method.alertPercentile}th percentile. {ev.best.leadDays} days later the basket was{' '}
-                    {Math.round(Math.abs(ev.best.drop) * 100)}% below its recent high.
+                    The clearest case: on {fmtDate(ev.best.alertDate)} the shape crossed the {data?.method.alertPercentile}th
+                    percentile. {ev.best.leadDays} days later the basket was {Math.round(Math.abs(ev.best.drop) * 100)}% below its
+                    recent high.
                   </>
                 ) : closest ? (
                   <>
                     No alert came before a crash in this sample. The closest call: in the two weeks before the{' '}
-                    <em>{fmtDate(closest.crashDate)}</em> fall of {Math.round(Math.abs(closest.drop) * 100)}%, the
-                    score climbed from {fmtScore(closest.from)} to {fmtScore(closest.peak)}, short of the{' '}
-                    {data?.method.alertPercentile} line. We publish the misses too.
+                    {fmtDate(closest.crashDate)} fall of {Math.round(Math.abs(closest.drop) * 100)}%, the score climbed from{' '}
+                    {fmtScore(closest.from)} to {fmtScore(closest.peak)}, short of the {data?.method.alertPercentile} line.
                   </>
                 ) : (
-                  <>
-                    In this sample the shape did not raise an alert ahead of any crash. We publish that too, because a
-                    signal you cannot check is not worth reading.
-                  </>
+                  <>No alert came before a crash in this sample. We publish that too.</>
                 )}
               </p>
-              <p className="fine reveal d3">
-                Parameters were fixed before the first run on real data: {W}-day window, alert at the{' '}
-                {data?.method.alertPercentile}th percentile of the score's own past, {data?.method.alertCooldown}-day
-                cooldown, warning horizon of {data?.method.horizon} days. Scores use only past data. Scored since{' '}
-                {ev.scoredFrom ? fmtDate(ev.scoredFrom) : '—'}, {ev.crashes} crashes detected, {ev.evaluable} with enough
-                history to judge. Alerts younger than the horizon are left out of the false alarm count.
-              </p>
+            </div>
+            <div className="two-cards">
               {ev.eventStudy && (
-                <div className="event">
-                  <div className="reveal d2">
-                    <EventChart es={ev.eventStudy} />
-                  </div>
-                  <div className="reveal d3">
-                    <div className="fact-label">Event study</div>
-                    <p className="story" style={{ marginTop: 12 }}>
-                      {eventSentence(ev.eventStudy)}
-                    </p>
-                    <p className="fine">
-                      Line: average score around each crash. Shaded band: the 5th to 95th percentile of the same
-                      average over 2,000 random sets of days. Dashed: the score's usual level.
-                    </p>
-                  </div>
+                <div className="card reveal">
+                  <h3 className="card-title">Shape, around crashes</h3>
+                  <EventChart es={ev.eventStudy} />
+                  <p className="card-sub">{eventSentence(ev.eventStudy)}</p>
                 </div>
               )}
-            </>
-          )}
-        </section>
-
-        <section className="screen" id="drivers">
-          <p className="eyebrow reveal">Inside the loop</p>
-          <h2 className="title reveal d1">
-            <span>Who is pulling</span>
-            <span>
-              the shape <em>apart?</em>
-            </span>
-          </h2>
-          <p className="lede reveal d2">
-            Each loop is a set of days that circle away from each other. SismoBit measures how much of that stretch
-            comes from each token, so a reading names its causes, not only its size.
-          </p>
-          {sector && <Drivers sector={sector} />}
-        </section>
-
-        <section className="screen" id="liquidity">
-          <p className="eyebrow reveal">On-chain liquidity</p>
-          <h2 className="title reveal d1">
-            <span>Shape is the warning.</span>
-            <span>
-              Liquidity is the <em>exit.</em>
-            </span>
-          </h2>
-          {sector && <LiquidityView sector={sector} />}
-        </section>
-
-        <section className="screen" id="sectors">
-          <p className="eyebrow reveal">Live</p>
-          <h2 className="title reveal d1">
-            <span>Two baskets,</span>
-            <span>
-              two <em>geometries.</em>
-            </span>
-          </h2>
-          {data && (
-            <div className="cards">
-              {data.sectors.map((s, k) => (
-                <button
-                  key={s.id}
-                  className={`card reveal d${k + 1}`}
-                  aria-pressed={s.id === sector?.id}
-                  onClick={() => setSectorId(s.id)}
-                >
-                  <div className="card-head">
-                    <span className="card-name">{s.name}</span>
-                    <span className="state">{s.live.state}</span>
-                  </div>
-                  <div className="card-score">{fmtScore(s.live.score)}</div>
-                  <Spark sector={s} />
-                  <div className="coins">
-                    {s.coins.map((c) =>
-                      c.image ? <img key={c.id} className="coin" src={c.image} alt={c.symbol} title={c.name} loading="lazy" /> : null,
-                    )}
-                  </div>
-                </button>
-              ))}
+              {ev.networkEventStudy && (
+                <div className="card reveal d1">
+                  <h3 className="card-title">Network coupling, around crashes</h3>
+                  <EventChart es={ev.networkEventStudy} />
+                  <p className="card-sub">
+                    {eventSentence(ev.networkEventStudy).replace('the score averaged', 'coupling averaged')}
+                  </p>
+                </div>
+              )}
             </div>
-          )}
-          <p className="attribution reveal">
-            Token data and logos: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data provided by CoinGecko</a>
+            <p className="fine">
+              Parameters fixed before the first run on real data: {W}-day window, alert at the {data?.method.alertPercentile}th
+              percentile of each score's own past, {data?.method.alertCooldown}-day cooldown, {data?.method.horizon}-day horizon,
+              network link at a correlation of {data?.method.linkCorrelation ?? 0.5}. Scores use only past data. Scored since{' '}
+              {ev.scoredFrom ? fmtDate(ev.scoredFrom) : '—'}: {ev.crashes} crashes, {ev.evaluable} with enough history to judge.
+              Shaded band: 5th to 95th percentile of the same average over 2,000 random sets of days. The baskets are today's largest tokens, so tokens that died during the year are missing from the past: a survivorship bias that makes old crashes look milder.
+            </p>
+          </section>
+        )}
+
+        <section className="band soft" id="lab">
+          <div className="head-row">
+            <div>
+              <p className="eyebrow">Try the method</p>
+              <h2 className="display">
+                Build a market.
+                <br />
+                Watch it form <mark>loops.</mark>
+              </h2>
+            </div>
+          </div>
+          <p className="lead">
+            Each dot is a day: how much token A and token B moved. Click to add days or pick a scenario, then grow the
+            bubbles. Touching bubbles connect, closed rings are loops, filled rings die. The barcode records their lives.
           </p>
+          <div className="card dark reveal">
+            <ShapeLab sector={sector} />
+          </div>
         </section>
 
-        <section className="screen" id="proof">
-          <p className="eyebrow reveal">Proof on Solana</p>
-          <h2 className="title reveal d1">
-            <span>Signed on Solana</span>
-            <span>
-              before the <em>outcome.</em>
-            </span>
-          </h2>
-          <p className="lede reveal d2">
-            Every reading is saved as a file, hashed with SHA-256 and written into a Solana Memo by the agent's own
-            wallet. This page downloads each file again, hashes it in your browser and compares it with the memo read
-            straight from the chain. A warning cannot be edited after the fact.
-          </p>
-          <Proof data={data} refresh={tick} />
+        <section className="band" id="proof">
+          <div className="head-row">
+            <div>
+              <p className="eyebrow">Proof on Solana</p>
+              <h2 className="display">
+                Change one digit.
+                <br />
+                The chain will <mark>know.</mark>
+              </h2>
+            </div>
+          </div>
+          <div className="card reveal" id="agent">
+            <h3 className="card-title">What the agent just did</h3>
+            <p className="card-sub">Every hour, on its own: CoinGecko in, geometry in the middle, Solana out.</p>
+            <AgentLog data={data} refresh={tick} />
+          </div>
+          <div className="card reveal">
+            <ProofLab data={data} />
+          </div>
+          <div className="card reveal">
+            <h3 className="card-title">Latest signed readings</h3>
+            <p className="card-sub">Each file is downloaded, hashed in your browser and compared with the memo on Solana.</p>
+            <Proof data={data} refresh={tick} />
+          </div>
         </section>
 
-        <section className="screen" id="prooflab">
-          <p className="eyebrow reveal">Why the readings can be trusted</p>
-          <h2 className="title reveal d1">
-            <span>Change one digit.</span>
-            <span>
-              The chain will <em>know.</em>
-            </span>
+        <section className="band navy" id="forecast">
+          <p className="eyebrow">Your turn</p>
+          <h2 className="display">
+            Read the shape.
+            <br />
+            Sign your <mark>call.</mark>
           </h2>
-          <p className="lede reveal d2">
-            How a value becomes public evidence without anyone having to trust anyone: a fingerprint, a signature and a
-            shared ledger. Try to forge the agent's reading below.
-          </p>
-          <ProofLab data={data} />
-        </section>
-
-        <section className="screen" id="forecast">
-          <p className="eyebrow reveal">Your turn</p>
-          <h2 className="title reveal d1">
-            <span>Read the shape.</span>
-            <span>
-              Sign your <em>call.</em>
-            </span>
-          </h2>
-          <p className="lede reveal d2">
-            Answer the same question SismoBit answers, with your own wallet, on Solana. The agent finds every forecast
-            on-chain, judges it with CoinGecko data when the window closes and keeps a public score of traders against
-            the machine.
+          <p className="lead dim">
+            Answer the question SismoBit answers, with your own wallet. The agent finds every forecast on-chain, judges it with
+            CoinGecko data when the window closes and keeps a public score of traders against the machine.
           </p>
           <ForecastPanel data={data} sector={sector} refresh={tick} />
         </section>
 
-        <section className="screen" id="agent">
-          <p className="eyebrow reveal">The agent</p>
-          <h2 className="title reveal d1">
-            <span>It runs on its own,</span>
-            <span>
-              every hour, <em>unattended.</em>
-            </span>
-          </h2>
-          <div className="steps">
-            <div className="reveal d1">
-              <div className="step-n">01</div>
-              <div className="step-t">Read</div>
-              <div className="step-d">Builds each basket from a CoinGecko category, keeps a year of daily closes and pulls live prices.</div>
-            </div>
-            <div className="reveal d2">
-              <div className="step-n">02</div>
-              <div className="step-t">Measure</div>
-              <div className="step-d">Turns forty days into a point cloud and computes its loops with persistent homology.</div>
-            </div>
-            <div className="reveal d3">
-              <div className="step-n">03</div>
-              <div className="step-t">Sign</div>
-              <div className="step-d">Writes the reading's hash to Solana from the agent wallet, so it is public before the outcome.</div>
-            </div>
-            <div className="reveal d3">
-              <div className="step-n">04</div>
-              <div className="step-t">Warn</div>
-              <div className="step-d">When a basket crosses into tearing, it sends a Telegram alert with the on-chain proof.</div>
-            </div>
-          </div>
-          <div className="cmd reveal">
-            <div><span>$ </span>npm install</div>
-            <div><span>$ </span>npm run wallet</div>
-            <div><span>$ </span>npm run agent</div>
-            <div><span>$ </span>npm run dev</div>
-          </div>
-        </section>
       </main>
 
       <footer className="footer">
-        <span>SismoBit. A research tool, not financial advice.</span>
+        <span className="brand">
+          <Logo />
+          SismoBit
+        </span>
         <span>
-          <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data provided by CoinGecko</a>
-          {data?.generatedAt ? `, last reading ${fmtDate(data.generatedAt)}` : ''}. Readings signed on Solana Devnet.
+          <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">
+            Data provided by CoinGecko
+          </a>
+          {data?.generatedAt ? `, last reading ${fmtDate(data.generatedAt)}` : ''}. A research tool, not financial advice.
         </span>
       </footer>
     </>

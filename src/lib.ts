@@ -33,7 +33,19 @@ function normalize(d: SismoData): SismoData {
     s.liquidity ??= null;
     s.evaluation.precursors ??= [];
     s.evaluation.eventStudy ??= null;
-    for (const day of s.days) day.drivers ??= [];
+    s.evaluation.networkEventStudy ??= null;
+    s.evaluation.network ??= { alerts: 0, warned: 0, falseAlarms: 0, medianLead: null, precision: null };
+    s.live.links ??= [];
+    s.live.map ??= [];
+    s.live.curvature ??= null;
+    s.live.netScore ??= null;
+    for (const day of s.days) {
+      day.drivers ??= [];
+      day.links ??= [];
+      day.map ??= [];
+      day.curvature ??= null;
+      day.netScore ??= null;
+    }
     for (const c of s.coins) c.marketCap ??= null;
   }
   return d;

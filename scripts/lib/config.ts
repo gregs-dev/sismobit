@@ -21,7 +21,11 @@ export interface SectorConfig {
  * also lists tokens that merely have a bridged copy on Solana (gold, a dollar
  * yield token, Chainlink, an exchange token), which are not the Solana market.
  */
-export const BASKET_VERSION = 4;
+export const BASKET_VERSION = 5;
+// v5 (Dec 14): two ecosystem tokens had broken daily prices that jump 20-60% and
+// snap back the next day (Sanctum Infinity, a staked SOL token that should track
+// SOL; Zebec). Tokens whose daily returns have a lag-1 autocorrelation below -0.3
+// are left out, and the staked filter also checks the CoinGecko id.
 // v4 (Dec 14): tokenized stocks (xStocks such as CRCLX) are not crypto assets; left out.
 // v3 (Dec 14): dollar and yield tokens issued on Solana (pstUSDC, ONyc) still
 // slipped in, so anything moving less than 1% a day on average is treated as
@@ -53,6 +57,8 @@ export const METHOD = {
   crashCooldown: 30,
   /** Window of the volatility baseline the shape is compared against. */
   volWindow: 20,
+  /** Two tokens are linked in the network when their returns correlate at least this much. */
+  linkCorrelation: 0.5,
 } as const;
 
 /** Symbols that are pegged or wrapped and would add no information. */

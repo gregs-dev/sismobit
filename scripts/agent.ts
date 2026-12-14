@@ -127,6 +127,7 @@ async function cycle(): Promise<void> {
       horizon: METHOD.horizon,
       crashLookback: METHOD.crashLookback,
       volWindow: METHOD.volWindow,
+      linkCorrelation: METHOD.linkCorrelation,
     },
     agent: { address: kp?.address ?? null, cluster: 'devnet', rpc: env.solanaRpc, intervalMinutes: env.intervalMinutes },
     sectors,
@@ -135,7 +136,8 @@ async function cycle(): Promise<void> {
   writeFileSync(OUT, JSON.stringify(data));
 
   const ledger = readLedger();
-  const stamp = data.generatedAt.slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
+  // Seconds in the name, so two runs in the same minute never overwrite each other's signed file.
+  const stamp = data.generatedAt.slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
   for (const s of sectors) {
     const previous = ledger.filter((e) => e.sector === s.id).at(-1);
     const alert = s.live.state === 'tearing' && previous?.state !== 'tearing';
@@ -155,6 +157,7 @@ async function cycle(): Promise<void> {
       loops: s.live.loops.map((l) => ({ birth: l.birth, death: l.death })),
       drivers: s.live.drivers.slice(0, 3).map((d) => ({ token: s.coins[d.coin]?.symbol, share: d.share })),
       dexLiquidityUsd: s.liquidity ? Math.round(s.liquidity.total) : null,
+      network: { curvature: s.live.curvature, score: s.live.netScore, links: s.live.links.length },
     };
     const dir = `${READINGS}/${s.id}`;
     mkdirSync(dir, { recursive: true });

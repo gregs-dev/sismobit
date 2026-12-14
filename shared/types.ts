@@ -24,6 +24,13 @@ export interface DayReading {
   loops: Loop[];
   /** Top tokens pulling this day's loops apart: [coin index, share 0-1]. */
   drivers: [number, number][];
+  /** Mean Forman-Ricci curvature of the token network over the window. */
+  curvature: number | null;
+  /** Percentile of network coupling (minus the curvature) against its own past. */
+  netScore: number | null;
+  /** Network links [coin index, coin index] and the 2D token map. */
+  links: [number, number][];
+  map: [number, number][];
 }
 
 export interface Driver {
@@ -60,7 +67,9 @@ export interface TokenLiquidity {
 
 export interface Liquidity {
   at: string;
+  /** Basket reserve, leaving out `excluded` (SOL sits in almost every pool). */
   total: number;
+  excluded?: string[];
   volume24h: number;
   tokens: TokenLiquidity[];
   /** Basket reserve at each agent reading since tracking began. */
@@ -107,10 +116,12 @@ export interface Evaluation {
   /** Crashes with enough scored history before them to be judged. */
   evaluable: number;
   shape: SignalStats;
+  network: SignalStats;
   volatility: SignalStats;
   best: Warning | null;
   precursors: Precursor[];
   eventStudy: EventStudy | null;
+  networkEventStudy: EventStudy | null;
 }
 
 export interface Coin {
@@ -134,6 +145,10 @@ export interface LiveReading {
   /** Basket change since the last daily close. */
   basketChange: number;
   drivers: Driver[];
+  curvature: number | null;
+  netScore: number | null;
+  links: [number, number][];
+  map: [number, number][];
 }
 
 export interface SectorOutput {
@@ -160,6 +175,7 @@ export interface SismoData {
   source: { name: 'CoinGecko'; plan: string; url: string };
   method: {
     window: number;
+    linkCorrelation?: number;
     basketSize: number;
     minHistory: number;
     alertPercentile: number;

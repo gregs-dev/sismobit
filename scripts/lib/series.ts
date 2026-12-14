@@ -117,3 +117,20 @@ export function principalAxes(data: number[][], k = 3): { center: number[]; axes
   }
   return { center, axes };
 }
+
+/**
+ * Lag-1 autocorrelation of a return series. Strongly negative values mean the
+ * price jumps and snaps back the next day: thin or broken pricing, not a market.
+ */
+export function lag1Autocorrelation(xs: number[]): number {
+  if (xs.length < 3) return 0;
+  const m = mean(xs);
+  let num = 0;
+  let den = 0;
+  for (let i = 0; i < xs.length; i++) {
+    const d = xs[i] - m;
+    den += d * d;
+    if (i > 0) num += d * (xs[i - 1] - m);
+  }
+  return den > 0 ? num / den : 0;
+}

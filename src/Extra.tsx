@@ -70,7 +70,9 @@ export function LiquidityView({ sector }: { sector: SectorOutput }) {
     <>
       <div className="liq-top reveal d2">
         <div>
-          <div className="fact-label">Basket reserve in Solana DEX pools</div>
+          <div className="fact-label">
+            Basket reserve in Solana DEX pools{L.excluded?.length ? `, excluding ${L.excluded.join(', ')}` : ''}
+          </div>
           <div className="big-number" style={{ fontSize: 'clamp(56px, 7vw, 110px)' }}>
             {fmtUsd(L.total)}
           </div>
@@ -139,7 +141,7 @@ export function EventChart({ es }: { es: EventStudy }) {
   });
   const zero = es.offsets.indexOf(0);
   return (
-    <svg className="chart" viewBox={`0 0 ${W} ${H}`} style={{ height: 'auto' }} role="img" aria-label="Average score before crashes">
+    <svg className="chart event-chart" viewBox={`0 0 ${W} ${H}`} style={{ height: 'auto' }} role="img" aria-label="Average score before crashes">
       <path d={band} fill="currentColor" fillOpacity={0.07} />
       <line x1={P.l} x2={W - P.r} y1={y(es.baseline)} y2={y(es.baseline)} stroke="currentColor" strokeOpacity={0.35} strokeDasharray="3 5" />
       <line x1={x(zero)} x2={x(zero)} y1={P.t} y2={H - P.b} stroke="#1f3fae" strokeOpacity={0.5} />

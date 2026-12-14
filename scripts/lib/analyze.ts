@@ -1,4 +1,5 @@
 import { landscapeL1, ripsH1, type LoopPair } from './tda.ts';
+import { correlationMatrix, meanCurvature, thresholdEdges, tokenMap } from '../../shared/network.ts';
 import { METHOD, SECTORS } from './config.ts';
 import { mean, percentileRank, principalAxes, std, type RawSector } from './series.ts';
 import type { MarketRow } from './coingecko.ts';
@@ -38,7 +39,7 @@ function median(xs: number[]): number | null {
 }
 
 /** Fires when the score crosses the alert line, then waits out the cooldown. */
-function alertDays(scores: (number | null)[]): number[] {
+export function alertDays(scores: (number | null)[]): number[] {
   const out: number[] = [];
   let lastAlert = -Infinity;
   for (let i = 0; i < scores.length; i++) {
@@ -51,7 +52,7 @@ function alertDays(scores: (number | null)[]): number[] {
   return out;
 }
 
-function judge(
+export function judge(
   alerts: number[],
   crashes: MarkedDay[],
   firstScored: number,
@@ -220,6 +221,28 @@ export function analyze(raw: RawSector, liveRows: MarketRow[] = []): SectorOutpu
     }
   }
 
+  // Token network of every window: links, curvature, and a coupling score
+  // ranked against its own past exactly like the shape score.
+  const N0 = raw.coins.length;
+  const curv: (number | null)[] = new Array(T).fill(null);
+  const netScore: (number | null)[] = new Array(T).fill(null);
+  const links: [number, number][][] = Array.from({ length: T }, () => []);
+  const maps: [number, number][][] = Array.from({ length: T }, () => []);
+  const couplingHist: number[] = [];
+  let prevMap: [number, number][] | undefined;
+  for (let k = W - 1; k < T; k++) {
+    const corr = correlationMatrix(vectors.slice(k - W + 1, k + 1));
+    links[k] = thresholdEdges(corr, METHOD.linkCorrelation);
+    const c = meanCurvature(N0, links[k]);
+    curv[k] = c === null ? null : round(c, 4);
+    maps[k] = tokenMap(corr, prevMap).map(([x, y]) => [round(x, 3), round(y, 3)] as [number, number]);
+    prevMap = maps[k];
+    // No links at all means a fully decoupled market: coupling 0.
+    const coupling = c === null ? 0 : -c;
+    couplingHist.push(coupling);
+    if (couplingHist.length >= METHOD.minHistory) netScore[k] = round(percentileRank(couplingHist, coupling), 2);
+  }
+
   // Crashes: the basket falls `crashDrop` below its recent high.
   const crashes: MarkedDay[] = [];
   let lastCrash = -Infinity;
@@ -237,8 +260,10 @@ export function analyze(raw: RawSector, liveRows: MarketRow[] = []): SectorOutpu
 
   const shapeAlerts = alertDays(score);
   const volAlerts = alertDays(volScore);
+  const netAlerts = alertDays(netScore);
   const shapeJudge = judge(shapeAlerts, crashes, firstScored, T);
   const volJudge = judge(volAlerts, crashes, firstScored, T);
+  const netJudge = judge(netAlerts, crashes, firstScored, T);
 
   let best: Warning | null = null;
   for (const c of crashes) {
@@ -276,10 +301,12 @@ export function analyze(raw: RawSector, liveRows: MarketRow[] = []): SectorOutpu
     crashes: crashes.length,
     evaluable: crashes.filter((c) => firstScored >= 0 && c.i - METHOD.horizon >= firstScored).length,
     shape: strip(shapeJudge),
+    network: strip(netJudge),
     volatility: strip(volJudge),
     best,
     precursors,
     eventStudy: eventStudy(score, crashes, firstScored),
+    networkEventStudy: eventStudy(netScore, crashes, firstScored),
   };
 
   // Live reading: today's partial-day move appended as the newest point.
@@ -333,7 +360,19 @@ export function analyze(raw: RawSector, liveRows: MarketRow[] = []): SectorOutpu
     index: round(index[k], 5),
     loops: loops[k],
     drivers: loops[k].length ? top3(driverShares(allVec, loops[k], N)) : [],
+    curvature: curv[k],
+    netScore: netScore[k],
+    links: links[k],
+    map: maps[k],
   }));
+
+  // Live network: the last W-1 days plus today's partial move.
+  const liveCorr = correlationMatrix(liveCloud);
+  const liveLinks = thresholdEdges(liveCorr, METHOD.linkCorrelation);
+  const liveCurv = meanCurvature(N, liveLinks);
+  const liveCoupling = liveCurv === null ? 0 : -liveCurv;
+  const liveNetScore = couplingHist.length >= METHOD.minHistory ? round(percentileRank(couplingHist, liveCoupling), 2) : null;
+  const liveMap = tokenMap(liveCorr, prevMap).map(([x, y]) => [round(x, 3), round(y, 3)] as [number, number]);
 
   const coins: Coin[] = raw.coins.map((c) => {
     const row = byId.get(c.id);
@@ -368,6 +407,10 @@ export function analyze(raw: RawSector, liveRows: MarketRow[] = []): SectorOutpu
       point: points.length - 1,
       basketChange: round(Math.expm1(mean(liveVec)), 5),
       drivers: liveDrivers,
+      curvature: liveCurv === null ? null : round(liveCurv, 4),
+      netScore: liveNetScore,
+      links: liveLinks,
+      map: liveMap,
     },
     liquidity: null,
   };

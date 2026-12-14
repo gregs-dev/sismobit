@@ -53,13 +53,17 @@ export async function attachLiquidity(sectors: SectorOutput[]): Promise<void> {
         depth: reserve !== null && c.marketCap ? reserve / c.marketCap : null,
       };
     });
-    const total = tokens.reduce((t, x) => t + (x.reserve ?? 0), 0);
-    const volume24h = tokens.reduce((t, x) => t + (x.volume24h ?? 0), 0);
+    // SOL is one side of almost every Solana pool, so its reserve would swamp
+    // the basket total. It still appears per token.
+    const counted = tokens.filter((x) => x.id !== 'solana');
+    const total = counted.reduce((t, x) => t + (x.reserve ?? 0), 0);
+    const volume24h = counted.reduce((t, x) => t + (x.volume24h ?? 0), 0);
     entry.sectors[s.id] = total;
 
     const liquidity: Liquidity = {
       at,
       total,
+      excluded: tokens.length !== counted.length ? ['SOL'] : [],
       volume24h,
       tokens,
       history: [...history, entry]

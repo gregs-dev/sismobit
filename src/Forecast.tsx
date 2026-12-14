@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ForecastData, SectorOutput, SismoData } from '../shared/types.ts';
-import { base58Decode, base58Encode, joinParts, memoMessageParts } from '../shared/wire.ts';
+import { base58Decode, base58Encode, joinParts, memoMessageParts, unsignedTransaction } from '../shared/wire.ts';
 import { explorerTx, fmtDate, fmtScore } from './lib.ts';
 import { phantom, walletError } from './phantom.ts';
 
@@ -70,11 +70,25 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
     try {
       setStatus('Connecting to your wallet...');
       const me = (await provider.connect()).publicKey.toString();
+      // Phantom only says "reverted during simulation", so check the usual cause first.
+      const bal = await fetch(data.agent.rpc, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getBalance', params: [me, { commitment: 'confirmed' }] }),
+      }).then((r) => r.json() as Promise<{ result?: { value: number } }>);
+      if ((bal.result?.value ?? 0) < 10000) {
+        setStatus(
+          `Your wallet ${short(me)} has no SOL on Devnet. Get free test SOL at faucet.solana.com (choose Devnet, paste your address), then try again.`,
+        );
+        return;
+      }
       const blockhash = await latestBlockhash(data.agent.rpc);
       const memo = `sismobit:forecast|v1|${sector.id}|${call}`;
       const message = joinParts(memoMessageParts(base58Decode(me), base58Decode(blockhash), memo, [base58Decode(agent)]));
-      setStatus('Approve it in Phantom. The wallet must be on Devnet.');
-      const res = await provider.request({ method: 'signAndSendTransaction', params: { message: base58Encode(message) } });
+      setStatus(
+        'Approve it in Phantom. If Phantom says the transaction reverted, it is set to Mainnet: Settings, Developer Settings, Testnet Mode, Solana Devnet.',
+      );
+      const res = await provider.request({ method: 'signAndSendTransaction', params: { message: base58Encode(unsignedTransaction(message)) } });
       setSig(res.signature);
       setStatus(
         `Recorded on Solana from ${short(me)}. The agent will pick it up on its next reading and judge it on ${fmtDate(

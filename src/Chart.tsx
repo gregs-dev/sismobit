@@ -56,6 +56,7 @@ export function Chart({ sector, alertLine, onHover }: Props) {
     return {
       score: line((i) => days[i].score),
       vol: line((i) => days[i].volScore),
+      net: line((i) => days[i].netScore ?? null),
       basket: line((i) => (hi > lo ? ((idx[i] - lo) / (hi - lo)) * 100 : 50)),
     };
   }, [sector, width, height]);
@@ -106,6 +107,7 @@ export function Chart({ sector, alertLine, onHover }: Props) {
         ))}
         <path d={paths.basket} fill="none" stroke="currentColor" strokeOpacity={0.18} strokeWidth={1} />
         <path d={paths.vol} fill="none" stroke="currentColor" strokeOpacity={0.45} strokeWidth={1} strokeDasharray="2 4" />
+        <path d={paths.net} fill="none" stroke="#1f3fae" strokeOpacity={0.75} strokeWidth={1.2} />
         <path d={paths.score} fill="none" stroke="currentColor" strokeWidth={1.6} />
         {sector.alerts.map((a) => (
           <circle key={a.date} cx={x(a.i)} cy={y(a.value)} r={5} fill="#c8f53a" stroke="#0a0a0a" strokeWidth={1} />
@@ -118,15 +120,16 @@ export function Chart({ sector, alertLine, onHover }: Props) {
         <div className="tip" style={{ left: x(hover), top: y(hd.score ?? 50) }}>
           {fmtDate(hd.date)}
           <br />
-          Instability {fmtScore(hd.score)} &nbsp; Volatility {fmtScore(hd.volScore)}
+          Shape {fmtScore(hd.score)} &nbsp; Network {fmtScore(hd.netScore ?? null)} &nbsp; Volatility {fmtScore(hd.volScore)}
           <br />
           Basket {fmtPct(hd.index - 1)} since start
         </div>
       )}
       <div className="chart-legend">
         <span className="key"><i />Shape instability</span>
+        <span className="key"><i style={{ background: '#1f3fae' }} />Network coupling (Forman-Ricci)</span>
         <span className="key"><i className="dots" />Volatility baseline</span>
-        <span className="key"><i className="band" />Crash, basket {Math.round(sector.crashDrop * 100)}% below its 14-day high</span>
+        <span className="key"><i className="crash-key" />Crash, basket {Math.round(sector.crashDrop * 100)}% below its 14-day high</span>
         <span className="key"><i className="alert" />Alert</span>
       </div>
       <p className="attribution">
