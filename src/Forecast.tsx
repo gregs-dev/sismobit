@@ -24,6 +24,34 @@ async function latestBlockhash(url: string): Promise<string> {
   return body.result.value.blockhash;
 }
 
+async function devnet<T>(url: string, method: string, params: unknown[]): Promise<T> {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  });
+  const body = (await res.json()) as { result?: T; error?: { message: string } };
+  if (body.error) throw new Error(body.error.message);
+  return body.result as T;
+}
+
+const toBase64 = (b: Uint8Array) => btoa(Array.from(b, (x) => String.fromCharCode(x)).join(''));
+
+/** Waits until Devnet itself reports the transaction, so the page never claims a record that is not there. */
+async function confirmedOnDevnet(url: string, signature: string, seconds = 40): Promise<boolean> {
+  for (let i = 0; i < seconds / 2; i++) {
+    const st = await devnet<{ value: ({ err: unknown; confirmationStatus?: string } | null)[] }>(url, 'getSignatureStatuses', [
+      [signature],
+      { searchTransactionHistory: true },
+    ]).catch(() => null);
+    const v = st?.value[0];
+    if (v && v.err) throw new Error('Devnet rejected the transaction.');
+    if (v && (v.confirmationStatus === 'confirmed' || v.confirmationStatus === 'finalized')) return true;
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  return false;
+}
+
 const short = (a: string) => `${a.slice(0, 4)}...${a.slice(-4)}`;
 
 interface Props {
@@ -107,15 +135,45 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
       const blockhash = await latestBlockhash(data.agent.rpc);
       const memo = `sismobit:forecast|v1|${sector.id}|${call}`;
       const message = joinParts(memoMessageParts(base58Decode(me), base58Decode(blockhash), memo, [base58Decode(agent)]));
-      setStatus(
-        'Approve it in Phantom. If Phantom says the transaction reverted, it is set to Mainnet: Settings, Developer Settings, Testnet Mode, Solana Devnet.',
-      );
-      // Phantom parses a full transaction (empty signature slot + message), base58-encoded.
-      const res = await provider.request({ method: 'signAndSendTransaction', params: { message: base58Encode(unsignedTransaction(message)) } });
-      setSig(res.signature);
+      setStatus('Approve it in Phantom. SismoBit sends it to Solana Devnet itself, whatever network your wallet shows.');
+      const unsigned = unsignedTransaction(message);
+      let signature: string;
+      try {
+        // Phantom only signs; the page sends to Devnet, so a wallet left on Mainnet cannot misroute it.
+        const res = (await provider.request({ method: 'signTransaction', params: { message: base58Encode(unsigned) } })) as {
+          signature?: string;
+          transaction?: string;
+          signedTransaction?: string;
+        };
+        const full = res.transaction ?? res.signedTransaction;
+        let signed: Uint8Array;
+        if (typeof full === 'string') signed = base58Decode(full);
+        else if (typeof res.signature === 'string') {
+          const sigBytes = base58Decode(res.signature);
+          signed = Uint8Array.from([1, ...sigBytes, ...message]);
+        } else throw new Error('Phantom returned no signature.');
+        setStatus('Signed. Sending to Solana Devnet...');
+        signature = await devnet<string>(data.agent.rpc, 'sendTransaction', [
+          toBase64(signed),
+          { encoding: 'base64', preflightCommitment: 'confirmed' },
+        ]);
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        if (!/method|not supported|unsupported/i.test(msg)) throw e;
+        // Older Phantom builds without signTransaction: let the wallet send, then check where it landed.
+        signature = (await provider.request({ method: 'signAndSendTransaction', params: { message: base58Encode(unsigned) } })).signature;
+      }
+      setStatus('Waiting for Solana Devnet to confirm...');
+      if (!(await confirmedOnDevnet(data.agent.rpc, signature))) {
+        setStatus(
+          'Phantom signed, but the transaction never reached Solana Devnet, so nothing was recorded. In Phantom: Settings, Developer Settings, Testnet Mode, Solana Devnet. Then try again.',
+        );
+        return;
+      }
+      setSig(signature);
       setPicked(call);
       setStatus(
-        `Your call, ${call === 'yes' ? 'it tears' : 'it holds'}, is recorded on Solana from ${short(me)}. The agent will pick it up on its next reading and judge it on ${fmtDate(
+        `Your call, ${call === 'yes' ? 'it tears' : 'it holds'}, is recorded on Solana Devnet from ${short(me)}. The agent will pick it up on its next reading and judge it on ${fmtDate(
           new Date(Date.now() + (days - 1) * 864e5).toISOString(),
         )}.`,
       );
