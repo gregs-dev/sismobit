@@ -388,5 +388,55 @@
   "hash": "0093e9bfdb90cc5d03f5cb3c72a41abb2e70e2e48e901bf83308a19adf0fe84c",
   "file": "data/readings/ecosystem/20261214-1545.json",
   "signature": "YH4QP8WvG4unTVVsZ7U6Y4KeYXLBJ4tsS9pPJe7JkaKwWvmVcX62J7HfuA1nPBF5X5ZfLDTECLoTjTa1VbQKv1N"
+ },
+ {
+  "sector": "memes",
+  "at": "2026-12-14T16:01:30.295Z",
+  "score": 15.69,
+  "state": "quiet",
+  "alert": false,
+  "hash": "b2fb5bdf6faf3e2aac2cad99d30ea6a89dc4b3a910c068d8ca729b1997dfc3a4",
+  "file": "data/readings/memes/20261214-1602.json",
+  "signature": "3z2wiErHV7Frr5uZAcqf2dVZhWpjm1SKyLd7ZGq49VQrtdtz7JFqiF8BikBMjEaKygDtdp2vBFs59udgMhQ75fZA"
+ },
+ {
+  "sector": "ecosystem",
+  "at": "2026-12-14T16:02:10.581Z",
+  "score": 76.54,
+  "state": "tense",
+  "alert": false,
+  "hash": "9c94b5d416682e22591408ae2a08a4f3a3980d66bfa35478c523189f0eb03d1a",
+  "file": "data/readings/ecosystem/20261214-1602.json",
+  "signature": "4Hoamh7e3ATz4yhcGcV2baRkKimxN8YnYnV7exzT8toA6KCZrcGk5eKpJ9DuskQDN48iCpKvzCovHf9hA1hRLZei"
+ },
+ {
+  "sector": "memes",
+  "at": "2026-12-14T16:07:56.816Z",
+  "score": 14.15,
+  "state": "quiet",
+  "alert": false,
+  "hash": "8e33c25ae52c960c1d94c626e34710173be32793e290a93eccf268a9ae6dfa2d",
+  "file": "data/readings/memes/20261214-1608.json",
+  "signature": "2ACC77kwGgt3CRmx8HCkgTnFcBdZ764tR4F52WhyMFGzPwMo8punjyDRpp5xraRZ69JHMt3j7dEAVATzE7VT4QKd"
+ },
+ {
+  "sector": "memes",
+  "at": "2026-12-14T16:11:39.591Z",
+  "score": 14.15,
+  "state": "quiet",
+  "alert": false,
+  "hash": "dacd0bae3b8886e382b8b549885c71659ed01893263a5e9b64579e7112af94d7",
+  "file": "data/readings/memes/20261214-1612.json",
+  "signature": "2a1gKY7cRxzYg4pmziYMrn3cw2oSc3EHMuwpBUXg4Jh31h3vTcxnkMPbJMhq1VNTLjPW9g7kCBMZG4NpBrmnEPLC"
+ },
+ {
+  "sector": "ecosystem",
+  "at": "2026-12-14T16:12:30.258Z",
+  "score": 17.54,
+  "state": "quiet",
+  "alert": false,
+  "hash": "6b35b4417654f80aed1173363b5a5bdd186cda9c6649b763d3bb32cdd187f290",
+  "file": "data/readings/ecosystem/20261214-1612.json",
+  "signature": "2jDbghgpzkso4LkgMQnBneGZTpWJDsa5gNkd8SQaHpyv3rJNsipLV6zexFbdi7tAR412dNThzvnjGSkT8dcFV64C"
  }
 ]
