@@ -41,6 +41,7 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
   const [fc, setFc] = useState<ForecastData | null>(null);
   const [status, setStatus] = useState('');
   const [sig, setSig] = useState<string | null>(null);
+  const [picked, setPicked] = useState<'yes' | 'no' | null>(null);
   const [busy, setBusy] = useState(false);
   const [store, setStore] = useState<{ href: string; label: string } | null>(null);
 
@@ -86,6 +87,7 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
       return;
     }
     setStore(null);
+    setPicked(null);
     setBusy(true);
     try {
       setStatus('Connecting to your wallet...');
@@ -110,8 +112,9 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
       );
       const res = await provider.request({ method: 'signAndSendTransaction', params: { message: base58Encode(unsignedTransaction(message)) } });
       setSig(res.signature);
+      setPicked(call);
       setStatus(
-        `Recorded on Solana from ${short(me)}. The agent will pick it up on its next reading and judge it on ${fmtDate(
+        `Your call, ${call === 'yes' ? 'it tears' : 'it holds'}, is recorded on Solana from ${short(me)}. The agent will pick it up on its next reading and judge it on ${fmtDate(
           new Date(Date.now() + (days - 1) * 864e5).toISOString(),
         )}.`,
       );
@@ -134,11 +137,11 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
           Will the basket fall <b>{drop}% or more</b> below today's level at any point in the next <b>{days} days</b>?
         </p>
         <div className="fc-buttons">
-          <button className="btn solid" disabled={busy} onClick={() => send('yes')}>
-            Yes, it tears
+          <button className={`btn${(picked ?? 'yes') === 'yes' ? ' solid' : ''}`} disabled={busy} aria-pressed={picked === 'yes'} onClick={() => send('yes')}>
+            {picked === 'yes' ? '✓ ' : ''}Yes, it tears
           </button>
-          <button className="btn" disabled={busy} onClick={() => send('no')}>
-            No, it holds
+          <button className={`btn${picked === 'no' ? ' solid' : ''}`} disabled={busy} aria-pressed={picked === 'no'} onClick={() => send('no')}>
+            {picked === 'no' ? '✓ ' : ''}No, it holds
           </button>
         </div>
         {status && <p className="plab-note">{status}</p>}

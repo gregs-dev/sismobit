@@ -16,6 +16,27 @@ SismoBit does not promise to predict the next crash. It investigates whether the
 
 Built for the **Long Tail Hackathon — CoinGecko API × Superteam**, AI Agents track.
 
+### For judges, in one minute
+
+| | |
+|---|---|
+| **What it does** | An autonomous agent reads two baskets of 12 Solana tokens every hour, scores how unusual their market structure is, and signs every reading on Solana Devnet. |
+| **Who it is for** | Traders and researchers who want a second, structural reading of market risk next to price charts. It is a complementary lens, not a buy or sell trigger. |
+| **CoinGecko** | The only market data source: basket selection, daily history, live prices, DEX reserves and volume. See [How CoinGecko API Is Used](#how-coingecko-api-is-used). |
+| **Solana** | Every reading's SHA-256 goes into a Memo signed by the agent wallet; the browser checks the whole ledger against the chain; visitors sign their own forecasts with Phantom. See [How Solana Is Used](#how-solana-is-used). |
+| **Results so far** | Ecosystem basket: 2 of 3 crashes warned, median 7 days ahead, 3 false alarms out of 6 alerts. Meme basket: 0 of 2 warned, 5 false alarms. Every miss stays on the record. See [Backtest and Results](#backtest-and-results). |
+| **Check it yourself** | `npm run reproduce` recomputes any published reading from its published inputs and checks its hash on-chain. |
+
+**Run it:**
+
+```bash
+git clone https://github.com/gregs-dev/sismobit.git && cd sismobit && npm install
+cp .env.example .env        # add a free CoinGecko Demo key
+npm test && npm run agent:once && npm run dev   # tests, one full reading, site at localhost:5173
+```
+
+Full steps, including the Devnet wallet, are in [Getting Started](#getting-started).
+
 ---
 
 ## Table of Contents
@@ -30,11 +51,11 @@ Built for the **Long Tail Hackathon — CoinGecko API × Superteam**, AI Agents 
 - [Historical Comparison](#historical-comparison)
 - [Backtest and Results](#backtest-and-results)
 - [Autonomous Agent](#autonomous-agent)
-- [Solana Verification](#solana-verification)
+- [How Solana Is Used](#how-solana-is-used)
 - [Interactive Features](#interactive-features)
 - [Reproducible Research](#reproducible-research)
 - [Verifiable Evidence](#verifiable-evidence)
-- [CoinGecko Integration](#coingecko-integration)
+- [How CoinGecko API Is Used](#how-coingecko-api-is-used)
 - [Technology Stack](#technology-stack)
 - [Project Structure](#project-structure)
 - [Getting Started](#getting-started)
@@ -224,17 +245,37 @@ A score of 90 means that the current measurement is higher than approximately 90
 
 The calculations use historical information available at the time of each reading. They do not use future observations.
 
+| Measurement | What it studies | Main question |
+|---|---|---|
+| **Shape** | Topological structure of daily return patterns | Is the geometry of market behavior becoming unusual? |
+| **Network** | Correlations and graph curvature between tokens | Are tokens becoming more tightly coupled? |
+| **Volatility** | Dispersion of basket returns | Is the market experiencing unusually large movements? |
+
+**Why keep them separate?** They observe different properties. A market can be very volatile without producing the same topological change, and tokens can become more correlated without producing a persistent loop in the point cloud. Their disagreements are part of the research, so SismoBit compares their history instead of assuming one of them explains all instability. Only the shape score sets the agent's state.
+
 ### 1. Persistent Homology — Market Shape
 
 SismoBit represents the market as a point cloud.
 
-Each day becomes a point whose coordinates are the daily logarithmic returns of the 12 basket tokens.
+Each day, it calculates the daily log return of every token:
+
+```math
+r_{i,t} = \ln\left(\frac{P_{i,t}}{P_{i,t-1}}\right)
+```
+
+For twelve tokens, one day becomes a vector with twelve coordinates:
+
+```math
+X_t = (r_{1,t}, r_{2,t}, \ldots, r_{12,t})
+```
 
 For a 40-day window:
 
 - 40 daily observations become 40 points.
 - Each point exists in a 12-dimensional space.
 - The distances between points describe how different the market's daily movement patterns were.
+
+**Points represent days, not tokens.** Each point captures the collective return pattern of the whole basket on one day. If on day A most tokens rise moderately while a few fall, and day B repeats that pattern with similar sizes, A and B land close together. A day when the basket behaves very differently lands far away. The shape is not a literal market object: it is a mathematical picture of how daily return patterns relate to each other.
 
 SismoBit then constructs a **Vietoris-Rips filtration**.
 
@@ -245,9 +286,16 @@ Conceptually:
 3. Connected regions can form closed loops.
 4. As the scale increases, loops eventually become filled and disappear.
 
-Persistent homology records when each loop is born and when it dies.
+A loop is a geometric feature of the cloud of days. It is not a transaction route, a link between two tokens, or money moving in a circle.
 
-The resulting birth-death intervals form a persistence barcode.
+Persistent homology records two values for each loop:
+
+- **Birth** $b_i$: the scale at which the loop appears.
+- **Death** $d_i$: the scale at which it is filled in and disappears.
+
+Its persistence is $d_i - b_i$. Loops that vanish almost as soon as they appear are noise; loops that survive across a wide range of scales are structure. SismoBit studies one-dimensional homology (H1, loops), computed by an exact boundary-matrix reduction over $\mathbb{Z}_2$ up to triangles. Only zero-persistence pairs are discarded; no other persistence threshold is applied.
+
+The resulting birth-death intervals form a persistence barcode. The [homology lab](#7-lab-build-a-market) on the website draws the bubbles, the loops and the barcode live, using the same TypeScript code as the agent.
 
 #### Persistence Landscape
 
@@ -265,7 +313,15 @@ Where:
 - $d_i$ is its death scale.
 - $d_i - b_i$ is its persistence.
 
-The shape score is the historical percentile of this measurement.
+This is not a count of loops: a long-lived loop contributes far more than a short-lived one.
+
+The shape score is the historical percentile of this measurement:
+
+- **20:** low compared with the basket's own eligible history.
+- **70:** higher than about 70% of past values.
+- **95:** higher than about 95% of past values.
+
+A shape score of 95 does **not** mean a 95% probability of a crash. It means the measurement is unusual for this basket.
 
 Shape scoring starts only after 60 days of shape history, so the first scores appear about 100 days into the data.
 
@@ -309,13 +365,15 @@ SismoBit also investigates which tokens contribute most to the strongest persist
 
 For each token, the agent measures the squared gap between the loop's days along that token's return axis, weighted by persistence.
 
-This produces a contribution percentage.
+This produces a contribution percentage. The agent stores the two strongest loops of each day; the strongest is weighted 1 and the second 0.5.
 
 The website uses these measurements to generate statements such as:
 
 `TRUMP is pulling 20% of the shape.`
 
-These values describe contributions within the selected mathematical representation. They do not establish that a token caused the market's movement.
+These values describe contributions within the selected mathematical representation. If TRUMP accounts for 20%, its return axis accounts for that share of the measured geometric stretch; it does **not** mean TRUMP caused 20% of the instability.
+
+Any two-dimensional picture of the market on the website is an interpretive projection. It cannot preserve every distance of the original twelve-dimensional data, and every calculation uses the full twelve dimensions.
 
 ### 4. Volatility Baseline
 
@@ -384,7 +442,7 @@ The comparison describes the representative cycles reported by the algorithm, no
 
 ### Example: October 31 vs. November 14, 2026
 
-![The comparison of October 31 and November 14 in the replay](docs/compare-dates.jpg)
+[Screenshot: the comparison of October 31 and November 14 in the replay](docs/compare-dates.jpg)
 
 For the Solana Meme Tokens basket:
 
@@ -566,7 +624,13 @@ After an alert, a seven-day cooldown prevents repeated alerts from being generat
 
 ---
 
-## Solana Verification
+## How Solana Is Used
+
+In short:
+
+- **Agent wallet:** the agent signs a Memo transaction on Solana Devnet for every reading, holding the SHA-256 of the full reading file.
+- **On-chain reads:** the website fetches the agent's Memo history from Solana and checks every published file against it, in the visitor's browser.
+- **Visitor wallets:** visitors connect Phantom and sign their own forecasts as Devnet Memos; the agent reads them back and scores them.
 
 Every reading becomes a public, independently verifiable record on Solana Devnet.
 
@@ -667,7 +731,7 @@ The opening shows the current state of both baskets: the 40-day point cloud, the
 
 ### 2. The reading
 
-![One year of shape score, network coupling and volatility, with crash periods and alerts](docs/historical-analysis.jpg)
+[Screenshot: one year of shape score, network coupling and volatility](docs/historical-analysis.jpg)
 
 A one-year chart of shape score, network coupling and volatility, with crash periods, alert events and the 95th-percentile line. Hovering a day shows the three measurements.
 
@@ -688,7 +752,7 @@ Visitors move through the year and watch the point cloud and the token network c
 
 A real decline told in three chapters, chosen automatically as the crash with the largest score rise before it: two weeks before, the build-up, the fall. For the meme basket it is November 14, 2026, when the score climbed from 3 to 68 without reaching the alert line. The headline adapts to the data ("The alarm didn't." or "The alarm rang."), and "Replay these weeks" plays exactly those days in the replay.
 
-![The November 14 decline told in three chapters, with the alert line at 95](docs/crash-case.jpg)
+[Screenshot: the November 14 decline in three chapters](docs/crash-case.jpg)
 
 ### 6. Backtest
 
@@ -708,7 +772,7 @@ A hands-on persistent homology laboratory. Visitors can create points representi
 
 ![Changing one digit of the signed reading: the SHA-256 changes and the browser reports that it no longer matches the chain](docs/proof-change-one-digit.gif)
 
-![The whole ledger checked in the browser: verified records, documented incidents and unexplained mismatches reported separately](docs/ledger-audit.jpg)
+[Screenshot: the whole ledger checked in the browser](docs/ledger-audit.jpg)
 
 ### 9. Sign your call
 
@@ -754,7 +818,14 @@ The fixed parameters live in `scripts/lib/config.ts`, the rules versions in the 
 
 ---
 
-## CoinGecko Integration
+## How CoinGecko API Is Used
+
+In short:
+
+- **Basket selection:** categories, market caps and coin details choose the 12 tokens per basket and confirm each is issued on Solana.
+- **History and live prices:** daily closes build the return clouds; live prices make the hourly reading.
+- **On-chain liquidity:** GeckoTerminal endpoints give DEX reserves and 24-hour volume for the exit check.
+- **Attribution:** market data is credited to CoinGecko wherever it appears on the site.
 
 CoinGecko is the project's only market data provider.
 
@@ -780,6 +851,8 @@ For every token, the agent retrieves:
 The total basket reserve excludes SOL because SOL appears in a large number of token pools and would otherwise inflate the aggregate.
 
 The website identifies the narrowest exit by comparing each token's available DEX reserves with its market capitalization.
+
+These are indicators of available pool liquidity, not a guarantee that a trade of a given size can execute at the displayed price.
 
 ### API Usage
 

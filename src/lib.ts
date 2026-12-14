@@ -1,20 +1,5 @@
 import type { LedgerEntry, Loop, SectorOutput, SismoData, Vec3 } from '../shared/types.ts';
 
-export type Theme = 'dark' | 'light' | 'navy';
-
-/** Mutable state read by the background canvas on every frame. */
-export interface Scene {
-  sector: SectorOutput | null;
-  /** Index into `sector.points` of the last day of the window shown. */
-  end: number;
-  anchorX: number;
-  anchorY: number;
-  size: number;
-  opacity: number;
-  mesh: boolean;
-  theme: Theme;
-}
-
 export async function loadData(): Promise<SismoData | null> {
   try {
     const res = await fetch(`/data/sismobit.json?t=${Date.now()}`);

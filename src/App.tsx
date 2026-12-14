@@ -185,6 +185,15 @@ export function App() {
       ? (sector.days.at(-1)?.index ?? 1) * (1 + sector.live.basketChange)
       : (sector.days[scrubAt]?.index ?? 1)
     : 1;
+  // Same yardstick as the crash rule: the basket against its high of the last 14 days.
+  const scrubDraw = sector
+    ? (() => {
+        const k = Math.min(scrubAt, sector.days.length - 1);
+        const from = Math.max(0, k - 14);
+        const high = Math.max(scrubIndex, ...sector.days.slice(from, k + 1).map((d) => d.index));
+        return scrubIndex / high - 1;
+      })()
+    : 0;
   const scrubPull = sector
     ? (scrubAt >= liveEnd
         ? sector.live.drivers.slice(0, 2).map((d) => [d.coin, d.share] as [number, number])
@@ -330,7 +339,7 @@ export function App() {
                 className="reveal"
                 tag={STATE_WORD[sector.live.state]}
                 time={sector.name}
-                quote={`Instability ${fmtScore(sector.live.score)} out of 100.`}
+                quote={`Shape score ${fmtScore(sector.live.score)} out of 100.`}
                 note="Shape of the last forty days against its own past."
               />
               <AlertCard
@@ -455,10 +464,10 @@ export function App() {
                 <div className="scrub-date">{scrubDate ? fmtDate(scrubDate) : ''}</div>
                 <div className="scrub-stats">
                   <div>
-                    Instability<b>{fmtScore(scrubScore)}</b>
+                    Shape score<b>{fmtScore(scrubScore)}</b>
                   </div>
                   <div>
-                    Basket<b>{fmtPct(scrubIndex - 1)}</b>
+                    From 14-day high<b>{fmtPct(scrubDraw)}</b>
                   </div>
                   <div>
                     Pulling<b>{scrubPull || '—'}</b>

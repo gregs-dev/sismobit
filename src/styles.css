@@ -1607,33 +1607,6 @@ mark {
   grid-template-columns: 100px minmax(0, 1fr) 60px 130px 70px;
 }
 
-/* Run */
-.run {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 48px;
-  align-items: center;
-}
-
-.cmd {
-  display: grid;
-  gap: 4px;
-  padding: 24px 28px;
-  border-radius: var(--r-md);
-  background: var(--ink);
-  color: #fff;
-  font-family: var(--mono);
-  font-size: 14px;
-}
-
-.cmd span {
-  opacity: 0.45;
-}
-
-.run .lead {
-  margin: 0;
-}
-
 /* Footer */
 .footer {
   display: flex;
@@ -1677,8 +1650,7 @@ mark {
   .replay-views,
   .lab,
   .plab,
-  .fc,
-  .run {
+  .fc {
     grid-template-columns: 1fr;
   }
   .step-card {

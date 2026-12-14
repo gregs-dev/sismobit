@@ -83,8 +83,8 @@ export function CrashStory({
         title: `${fmtDate(days[ci].date)}. The basket breaks.`,
         body:
           alertAt !== null
-            ? `${drop}% below its two-week high. This time the warning came first. One case is not a track record, so the full count is below.`
-            : `${drop}% below its two-week high. The rise was there, the alert was not. Where the line sits is the open question, and it was fixed before any of this happened.`,
+            ? `It crosses the crash line, and within two weeks falls to ${drop}% below its recent high. This time the warning came first. One case is not a track record, so the full count is below.`
+            : `It crosses the crash line, and within two weeks falls to ${drop}% below its recent high. The rise was there, the alert was not. Where the line sits is the open question, and it was fixed before any of this happened.`,
       },
     ];
     return { chapters, lo, hi, si, ci, drop, date: p.crashDate };
