@@ -9,7 +9,7 @@
 
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { env, requireCoingeckoKey } from './lib/env.ts';
 import { BASKET_VERSION, METHOD, SECTORS } from './lib/config.ts';
 import { marketsByIds } from './lib/coingecko.ts';
@@ -229,10 +229,59 @@ function publish(): void {
   }
 }
 
+/**
+ * Only one agent may run at a time. Two copies write the same files and the
+ * same ledger and fight over the basket version, so a second copy refuses to
+ * start. The lock holds the process id; a lock left by a dead process is taken over.
+ */
+const LOCK = '.agent.lock';
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+function takeLock(): void {
+  if (existsSync(LOCK)) {
+    const pid = Number(readFileSync(LOCK, 'utf8').trim());
+    if (pid && pid !== process.pid && alive(pid)) {
+      log(`Another SismoBit agent is already running (process ${pid}). Close it first; this copy will not start.`);
+      process.exit(1);
+    }
+  }
+  writeFileSync(LOCK, String(process.pid));
+  const release = () => {
+    try {
+      if (readFileSync(LOCK, 'utf8').trim() === String(process.pid)) unlinkSync(LOCK);
+    } catch {
+      // already gone
+    }
+  };
+  process.on('exit', release);
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(sig, () => process.exit(0));
+}
+
+function stillOwnLock(): boolean {
+  try {
+    return readFileSync(LOCK, 'utf8').trim() === String(process.pid);
+  } catch {
+    return false;
+  }
+}
+
 async function main(): Promise<void> {
   requireCoingeckoKey();
+  takeLock();
   log(`SismoBit agent started. Plan: CoinGecko ${env.coingeckoPlan}. Every ${env.intervalMinutes} min.`);
   for (;;) {
+    if (!stillOwnLock()) {
+      log('Another agent took over the lock. Stopping this copy.');
+      process.exit(1);
+    }
     try {
       await cycle();
       publish();

@@ -5,3 +5,4 @@ dist
 data/raw
 *.log
 .preview
+.agent.lock
