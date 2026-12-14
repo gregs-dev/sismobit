@@ -1117,7 +1117,7 @@ mark {
 .compare th,
 .compare td {
   text-align: left;
-  padding: 14px 0;
+  padding: 14px 12px 14px 0;
   border-bottom: 1px solid var(--line);
   font-weight: 500;
 }
@@ -1933,7 +1933,7 @@ mark {
 }
 .al-steps li {
   display: grid;
-  grid-template-columns: 48px 1fr;
+  grid-template-columns: 48px minmax(0, 1fr);
   gap: 8px;
   padding: 20px 0;
   border-top: 1px solid var(--line);
@@ -1960,6 +1960,7 @@ mark {
 }
 .al-src code,
 .al-src a {
+  overflow-wrap: anywhere;
   font-family: var(--mono);
   font-size: 12px;
   padding: 5px 10px;
@@ -1984,7 +1985,7 @@ mark {
 }
 .al-strip {
   display: grid;
-  grid-template-columns: repeat(24, 1fr);
+  grid-template-columns: repeat(24, minmax(0, 1fr));
   gap: 4px;
 }
 .al-strip i {
@@ -2032,10 +2033,20 @@ mark {
 @media (max-width: 560px) {
   .compare th {
     font-size: 11px;
-    padding-right: 6px;
+  }
+  .compare th,
+  .compare td {
+    padding-right: 8px;
   }
   .compare td.num {
-    font-size: 18px;
+    font-size: 16px;
+    white-space: nowrap;
+  }
+  .al-steps li {
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
+  .al-strip {
+    gap: 2px;
   }
 }
 

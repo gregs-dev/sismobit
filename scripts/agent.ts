@@ -230,7 +230,8 @@ async function cycle(): Promise<void> {
       );
     }
   }
-  writeFileSync(LEDGER, JSON.stringify(ledger.slice(-300), null, 1));
+  // The full ledger is kept: every signed reading must stay checkable, so nothing is trimmed.
+  writeFileSync(LEDGER, JSON.stringify(ledger, null, 1));
 
   if (kp) {
     try {

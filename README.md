@@ -25,7 +25,7 @@ Built for the **Long Tail Hackathon — CoinGecko API × Superteam**, AI Agents 
 | **CoinGecko** | The only market data source: basket selection, daily history, live prices, DEX reserves and volume. See [How CoinGecko API Is Used](#how-coingecko-api-is-used). |
 | **Solana** | Every reading's SHA-256 goes into a Memo signed by the agent wallet; the browser checks the whole ledger against the chain; visitors sign their own forecasts with Phantom. See [How Solana Is Used](#how-solana-is-used). |
 | **Results so far** | Ecosystem basket: 2 of 3 crashes warned, median 7 days ahead, 3 false alarms out of 6 alerts. Meme basket: 0 of 2 warned, 5 false alarms. Every miss stays on the record. See [Backtest and Results](#backtest-and-results). |
-| **Check it yourself** | `npm run reproduce` recomputes any published reading from its published inputs and checks its hash on-chain. |
+| **Check it yourself** | `npm run reproduce -- public/data/readings/memes/20261214-191330.json` recomputes a published reading from its published inputs and prints its Solana memo to compare. Works for every reading signed since inputs were published (Dec 14, 2026, 19:13 UTC). |
 
 **Run it:**
 
@@ -919,7 +919,7 @@ sismobit/
 ├── video/                demo video and the scripts that recorded its narration
 ├── public/data/
 │   ├── sismobit.json     latest analysis of both baskets
-│   ├── ledger.json       last 300 signed readings
+│   ├── ledger.json       every reading: hash, file and Solana signature
 │   ├── readings/         one JSON file per signed reading
 │   ├── inputs/           daily closes behind each reading, one file per refresh
 │   ├── liquidity.json    basket reserve over time
@@ -1008,7 +1008,11 @@ The test suite checks mathematical calculations, transaction encoding, network b
 
 ```bash
 npm run reproduce -- public/data/readings/<basket>/<file>.json
+# for example:
+npm run reproduce -- public/data/readings/memes/20261214-191330.json
 ```
+
+Readings signed before Dec 14, 2026, 19:13 UTC predate published inputs; the script says so instead of guessing.
 
 ### Create the Agent Wallet
 

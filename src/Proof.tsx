@@ -71,15 +71,17 @@ export function Proof({ data, refresh }: { data: SismoData | null; refresh: numb
           if (!r.signature) return r;
           const memo = bySig.get(r.signature);
           if (!memo) return { ...r, status: 'not-found' };
+          let bytes: ArrayBuffer;
           try {
-            const res = await fetch(`/${r.file}`);
-            const hash = await sha256Hex(await res.arrayBuffer());
-            const ok = hash === r.hash && memo.includes(`sha256=${hash}`);
-            if (ok) return { ...r, status: 'verified' };
-            return { ...r, status: isIncident(r.signature) ? 'incident' : 'mismatch' };
+            bytes = await (await fetch(`/${r.file}`)).arrayBuffer();
           } catch {
-            return { ...r, status: isIncident(r.signature) ? 'incident' : 'mismatch' };
+            // A dropped connection says nothing about the file: leave it unchecked rather than call it a mismatch.
+            return r;
           }
+          const hash = await sha256Hex(bytes);
+          const ok = hash === r.hash && memo.includes(`sha256=${hash}`);
+          if (ok) return { ...r, status: 'verified' };
+          return { ...r, status: isIncident(r.signature) ? 'incident' : 'mismatch' };
         }),
       );
       if (alive) {

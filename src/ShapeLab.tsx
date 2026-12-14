@@ -299,7 +299,7 @@ export function ShapeLab({ sector }: Props) {
             <div className="fact-value">{alive.length}</div>
           </div>
           <div>
-            <div className="fact-label">Instability (L1)</div>
+            <div className="fact-label">Total persistence (L1)</div>
             <div className="fact-value">{(l1 * 100).toFixed(2)}</div>
           </div>
         </div>

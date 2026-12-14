@@ -90,7 +90,7 @@ export function Chart({ sector, alertLine, onHover }: Props) {
 
   return (
     <div className="chart-wrap" ref={wrap}>
-      <svg className="chart" onPointerMove={move} onPointerLeave={leave} role="img" aria-label={`Instability score of ${sector.name} over time`}>
+      <svg className="chart" onPointerMove={move} onPointerLeave={leave} role="img" aria-label={`Shape score of ${sector.name} over time`}>
         {sector.crashes.map((c) => (
           <rect key={c.date} x={x(c.i) - 2} y={PAD.t} width={Math.max(4, x(c.i + 4) - x(c.i))} height={ih} fill="rgba(31,63,174,0.16)" />
         ))}
@@ -126,7 +126,7 @@ export function Chart({ sector, alertLine, onHover }: Props) {
         </div>
       )}
       <div className="chart-legend">
-        <span className="key"><i />Shape instability</span>
+        <span className="key"><i />Shape score</span>
         <span className="key"><i style={{ background: '#1f3fae' }} />Network coupling (Forman-Ricci)</span>
         <span className="key"><i className="dots" />Volatility baseline</span>
         <span className="key"><i className="crash-key" />Crash, basket {Math.round(sector.crashDrop * 100)}% below its 14-day high</span>
