@@ -21,7 +21,8 @@ export function phantom(): PhantomProvider | undefined {
 
 export function walletError(e: unknown): string {
   const msg = e instanceof Error ? e.message : String(e);
-  if (/reject|denied|cancel/i.test(msg)) return 'You cancelled in Phantom. Nothing was sent.';
+  if (/reject|denied|cancel/i.test(msg) || (e as { code?: number })?.code === 4001)
+    return 'Phantom closed the request, so nothing was sent. If it showed an error, check it is on Devnet (Settings, Developer Settings, Testnet Mode) and try again.';
   if (/blockhash/i.test(msg))
     return 'Your wallet is not on Devnet. In Phantom: Settings, Developer Settings, Testnet Mode, Solana Devnet. Then try again.';
   if (/insufficient|0x1|debit|no record of a prior credit/i.test(msg))

@@ -110,6 +110,7 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
       setStatus(
         'Approve it in Phantom. If Phantom says the transaction reverted, it is set to Mainnet: Settings, Developer Settings, Testnet Mode, Solana Devnet.',
       );
+      // Phantom parses a full transaction (empty signature slot + message), base58-encoded.
       const res = await provider.request({ method: 'signAndSendTransaction', params: { message: base58Encode(unsignedTransaction(message)) } });
       setSig(res.signature);
       setPicked(call);
