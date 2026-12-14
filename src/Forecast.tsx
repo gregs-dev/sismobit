@@ -139,10 +139,12 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
         </p>
         <div className="fc-buttons">
           <button className={`btn${(picked ?? 'yes') === 'yes' ? ' solid' : ''}`} disabled={busy} aria-pressed={picked === 'yes'} onClick={() => send('yes')}>
-            {picked === 'yes' ? '✓ ' : ''}Yes, it tears
+            <span hidden={picked !== 'yes'}>✓ </span>
+            <span>Yes, it tears</span>
           </button>
           <button className={`btn${picked === 'no' ? ' solid' : ''}`} disabled={busy} aria-pressed={picked === 'no'} onClick={() => send('no')}>
-            {picked === 'no' ? '✓ ' : ''}No, it holds
+            <span hidden={picked !== 'no'}>✓ </span>
+            <span>No, it holds</span>
           </button>
         </div>
         {status && <p className="plab-note">{status}</p>}
