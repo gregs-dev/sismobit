@@ -31,36 +31,65 @@ export function linkDiff(a: [number, number][], b: [number, number][]) {
 
 export const daysOf = (l: Loop) => new Set(l.edges.flat());
 
-/**
- * Loops are matched across the two dates by the days they run through: a loop
- * at B that shares at least half of its days with a loop at A is the same loop,
- * still alive. Days are global indices, so this works across windows.
- */
-export function loopDiff(a: Loop[], b: Loop[]) {
-  const used = new Set<number>();
-  const kept: { from: Loop; to: Loop }[] = [];
-  const born: Loop[] = [];
-  for (const lb of b) {
-    const sb = daysOf(lb);
-    let best = -1;
-    let bestJ = 0;
-    a.forEach((la, k) => {
-      if (used.has(k)) return;
-      const sa = daysOf(la);
-      let inter = 0;
-      for (const x of sb) if (sa.has(x)) inter++;
-      const j = inter / (sa.size + sb.size - inter || 1);
-      if (j > bestJ) {
-        bestJ = j;
-        best = k;
-      }
-    });
-    if (best >= 0 && bestJ >= 0.5) {
-      used.add(best);
-      kept.push({ from: a[best], to: lb });
-    } else born.push(lb);
-  }
-  const died = a.filter((_, k) => !used.has(k));
-  return { kept, born, died };
+/** Share of days two loops have in common: |A and B| / |A or B|, 0 to 1. */
+export function jaccard(a: Set<number>, b: Set<number>): number {
+  let inter = 0;
+  for (const x of a) if (b.has(x)) inter++;
+  const union = a.size + b.size - inter;
+  return union ? inter / union : 0;
 }
 
+/** Two loops count as the same loop when they share at least half of their days. */
+export const SAME_LOOP = 0.5;
+
+export interface LoopMatch {
+  /** One loop at A and one at B, and nothing else close: the same loop, still alive. */
+  kept: { from: Loop; to: Loop; overlap: number }[];
+  /** Loops at B close to no loop at A. */
+  born: Loop[];
+  /** Loops at A close to no loop at B. */
+  died: Loop[];
+  /** A loop close to two or more on the other side: a split or a merge, not forced into a pair. */
+  ambiguous: { from: Loop[]; to: Loop[] }[];
+}
+
+/**
+ * Matches the strongest loops of two dates by the days they run through.
+ * Days are global indices, so this works across windows. Every pair that
+ * shares at least half of its days is a link; each connected group of linked
+ * loops is then classified as a whole. No pair is chosen over another, so the
+ * result does not depend on the order of the loops or on ties.
+ */
+export function loopDiff(a: Loop[], b: Loop[]): LoopMatch {
+  const sa = a.map(daysOf);
+  const sb = b.map(daysOf);
+  // Union-find over a's loops (0..a-1) and b's loops (a..a+b-1).
+  const parent = Array.from({ length: a.length + b.length }, (_, i) => i);
+  const find = (x: number): number => (parent[x] === x ? x : (parent[x] = find(parent[x])));
+  const overlap = new Map<string, number>();
+  sa.forEach((x, i) =>
+    sb.forEach((y, j) => {
+      const o = jaccard(x, y);
+      if (o >= SAME_LOOP) {
+        parent[find(i)] = find(a.length + j);
+        overlap.set(`${i}-${j}`, o);
+      }
+    }),
+  );
+  const groups = new Map<number, { from: number[]; to: number[] }>();
+  for (let k = 0; k < a.length + b.length; k++) {
+    const g = groups.get(find(k)) ?? { from: [], to: [] };
+    if (k < a.length) g.from.push(k);
+    else g.to.push(k - a.length);
+    groups.set(find(k), g);
+  }
+  const out: LoopMatch = { kept: [], born: [], died: [], ambiguous: [] };
+  for (const g of groups.values()) {
+    if (g.from.length === 1 && g.to.length === 1)
+      out.kept.push({ from: a[g.from[0]], to: b[g.to[0]], overlap: overlap.get(`${g.from[0]}-${g.to[0]}`) ?? 0 });
+    else if (!g.from.length) out.born.push(...g.to.map((j) => b[j]));
+    else if (!g.to.length) out.died.push(...g.from.map((i) => a[i]));
+    else out.ambiguous.push({ from: g.from.map((i) => a[i]), to: g.to.map((j) => b[j]) });
+  }
+  return out;
+}

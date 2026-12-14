@@ -652,7 +652,8 @@ export function App() {
                   <>
                     The clearest case: on {fmtDate(ev.best.alertDate)} the shape crossed the {data?.method.alertPercentile}th
                     percentile. {ev.best.leadDays} days later the basket was {Math.round(Math.abs(ev.best.drop) * 100)}% below its
-                    recent high.
+                    recent high. One warning out of {ev.evaluable} crashes, with {ev.shape.falseAlarms} false alarms, is a case
+                    to watch, not a track record.
                   </>
                 ) : closest ? (
                   <>

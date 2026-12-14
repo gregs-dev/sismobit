@@ -2173,3 +2173,53 @@ mark {
 .cp-cell p span {
   display: block;
 }
+.cp-note {
+  margin: 14px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--mute);
+  max-width: 80ch;
+}
+
+/* Ledger audit */
+.badge.warn {
+  background: #f9dca4;
+  color: #6b4500;
+}
+.audit {
+  margin-top: 22px;
+  display: grid;
+  gap: 12px;
+}
+.audit-sum {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.audit-sum b.bad {
+  color: #b3261e;
+}
+.incident {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: start;
+  padding: 16px 18px;
+  border-radius: var(--r-md);
+  background: rgba(249, 220, 164, 0.25);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--mute);
+}
+.incident b {
+  color: var(--fg);
+}
+.incident a {
+  font-family: var(--mono);
+  color: var(--fg);
+}
+@media (max-width: 560px) {
+  .incident {
+    grid-template-columns: 1fr;
+  }
+}

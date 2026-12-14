@@ -58,11 +58,13 @@ export function ComparePanel({
           <span className="fact-label">Strongest loops</span>
           <b>
             {loops.born.length} new, {loops.died.length} gone, {loops.kept.length} still there
+            {loops.ambiguous.length ? `, ${loops.ambiguous.length} split or merged` : ''}
           </b>
           <p>
             {loops.kept.map((k, i) => (
               <span key={`k${i}`}>
-                Still there: {span(k.to, sector)}, life {life(k.from).toFixed(3)} then {life(k.to).toFixed(3)}.
+                Still there: {span(k.to, sector)}, {Math.round(k.overlap * 100)}% of days shared, life {life(k.from).toFixed(3)}{' '}
+                then {life(k.to).toFixed(3)}.
               </span>
             ))}
             {loops.born.map((l, i) => (
@@ -73,6 +75,12 @@ export function ComparePanel({
             {loops.died.map((l, i) => (
               <span key={`d${i}`}>
                 Gone: {span(l, sector)}.
+              </span>
+            ))}
+            {loops.ambiguous.map((g, i) => (
+              <span key={`a${i}`}>
+                {g.from.length === 1 ? 'Split' : g.to.length === 1 ? 'Merged' : 'Regrouped'}: {g.from.length} loop
+                {g.from.length > 1 ? 's' : ''} then, {g.to.length} now, over the same days. Not paired on purpose.
               </span>
             ))}
             {!A.loops.length && !B.loops.length && 'No loop on either date.'}
@@ -99,6 +107,13 @@ export function ComparePanel({
           </p>
         </div>
       </div>
+      <p className="cp-note">
+        How loops are matched: the two strongest loops of each day are stored, and a loop is the same loop on both dates
+        when the days it runs through overlap by at least half (shared days over all days, 50% or more). A loop that
+        matches two on the other side is shown as a split or a merge instead of being paired arbitrarily. The order of
+        the loops never changes the result. Each day looks at the 40 days before it, so a loop also disappears when its
+        days leave the window; two dates more than 40 days apart share no days at all.
+      </p>
     </div>
   );
 }

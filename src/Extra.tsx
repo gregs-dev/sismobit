@@ -168,5 +168,5 @@ export function eventSentence(es: EventStudy): string {
   if (es.preMean === null || es.chance === null) return '';
   const diff = es.preMean - es.baseline;
   const dir = diff >= 0 ? 'above' : 'below';
-  return `In the two weeks before ${es.crashes === 1 ? 'the crash' : `the ${es.crashes} crashes`}, the score averaged ${fmtScore(es.preMean)}, ${Math.abs(Math.round(diff))} points ${dir} its usual ${fmtScore(es.baseline)}. Random days reach a gap that large ${Math.round(es.chance * 100)}% of the time.`;
+  return `In the two weeks before ${es.crashes === 1 ? 'the crash' : `the ${es.crashes} crashes`}, the score averaged ${fmtScore(es.preMean)}, ${Math.abs(Math.round(diff))} points ${dir} its usual ${fmtScore(es.baseline)}. Random days reach a gap that large ${Math.round(es.chance * 100)}% of the time. With ${es.crashes} crash${es.crashes === 1 ? '' : 'es'}, this is exploratory evidence, not a significance test and not proof that the score predicts.`;
 }

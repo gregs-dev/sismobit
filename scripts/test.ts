@@ -227,6 +227,25 @@ const lp = loopDiff(
 assert.equal(lp.kept.length, 1, 'a loop through mostly the same days is the same loop');
 assert.equal(lp.born.length, 1, 'a loop through new days is new');
 assert.equal(lp.died.length, 1, 'a loop that is no longer there is gone');
+// The result does not depend on the order of the loops.
+const swapped = loopDiff(
+  [loopAt([20, 21, 22], 0.1, 0.2), loopAt([10, 11, 12, 13], 0.1, 0.3)],
+  [loopAt([30, 31, 32], 0.2, 0.3), loopAt([10, 11, 12, 14], 0.1, 0.4)],
+);
+assert.deepEqual(
+  [swapped.kept.length, swapped.born.length, swapped.died.length],
+  [lp.kept.length, lp.born.length, lp.died.length],
+  'order of loops does not change the match',
+);
+assert.ok(Math.abs(lp.kept[0].overlap - 0.6) < 1e-9, 'overlap is shared days over all days: 3 of 5');
+// One loop at A close to two at B is a split: reported as ambiguous, never forced into a pair.
+const split = loopDiff([loopAt([1, 2, 3, 4], 0, 1)], [loopAt([1, 2, 3], 0, 1), loopAt([2, 3, 4], 0, 1)]);
+assert.equal(split.kept.length, 0, 'no arbitrary pick');
+assert.equal(split.ambiguous.length, 1, 'split reported as ambiguous');
+assert.deepEqual([split.ambiguous[0].from.length, split.ambiguous[0].to.length], [1, 2]);
+// Exactly half of the days in common counts as the same loop; less does not.
+assert.equal(loopDiff([loopAt([1, 2, 3, 4], 0, 1)], [loopAt([1, 2, 3, 5, 6], 0, 1)]).kept.length, 1, '3 shared of 6 days is exactly half: same loop');
+assert.equal(loopDiff([loopAt([1, 2, 3, 4], 0, 1)], [loopAt([1, 2, 5, 6], 0, 1)]).kept.length, 0, '2 shared of 6 days: a different loop');
 
 // 15. Broken pricing: a price that jumps and snaps back is caught, a trend is not.
 const { lag1Autocorrelation } = await import('./lib/series.ts');

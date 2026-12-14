@@ -109,7 +109,7 @@ export interface ChainMemo {
 }
 
 /** Reads the agent's recent memos straight from Solana. */
-export async function chainMemos(rpc: string, address: string): Promise<ChainMemo[]> {
+export async function chainMemos(rpc: string, address: string, limit = 100): Promise<ChainMemo[]> {
   const res = await fetch(rpc, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -117,7 +117,7 @@ export async function chainMemos(rpc: string, address: string): Promise<ChainMem
       jsonrpc: '2.0',
       id: 1,
       method: 'getSignaturesForAddress',
-      params: [address, { limit: 100, commitment: 'confirmed' }],
+      params: [address, { limit, commitment: 'confirmed' }],
     }),
   });
   const body = (await res.json()) as {
