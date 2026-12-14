@@ -108,5 +108,25 @@
   "hash": "6011f1c6ceae4dfde8c30b93a6ac77bc07e16a0bb7b67fe0ac09d1733e201ce4",
   "file": "data/readings/ecosystem/20261214-1340.json",
   "signature": "WYTkjmEzKkcKQCbUHvzGCTtLCMP4PsygNMj7dvzmHCrAU31hyg36hykdEjM7eEG8gPjAF1MEUkncmce4mC2sqvA"
+ },
+ {
+  "sector": "memes",
+  "at": "2026-12-14T13:44:06.644Z",
+  "score": 27.38,
+  "state": "quiet",
+  "alert": false,
+  "hash": "20aea44a4995e3b026a9104a7c158490b53487d97631f03e543ff452244851f2",
+  "file": "data/readings/memes/20261214-1344.json",
+  "signature": "4bwoKosB9S2b5mgDrhehEznktbAj56oqED7C2QWX6HCafJ6Pr4mk5uzPSQqSEUFT5e7N1Hoeu6EHxKpR9HwvFc99"
+ },
+ {
+  "sector": "ecosystem",
+  "at": "2026-12-14T13:44:21.327Z",
+  "score": 9.85,
+  "state": "quiet",
+  "alert": false,
+  "hash": "18d7b8b4606787b2f136f2c4396a5ff3b2cabe0e1c6e5a5037bdb759d62db3c3",
+  "file": "data/readings/ecosystem/20261214-1344.json",
+  "signature": "5jVAEZdBZnzNiv27D8s7uZXeuxv2bGHdpRVN4s1f6aj2XNvtkwnEWTsDDxS8eGpxDXMJCBXqWLwokFr2g8m5LoRm"
  }
 ]
