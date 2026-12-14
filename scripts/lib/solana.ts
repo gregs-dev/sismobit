@@ -6,59 +6,10 @@ import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, type KeyO
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-export const MEMO_PROGRAM = 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr';
+import { base58Decode, base58Encode, compactU16, joinParts, memoMessageParts, MEMO_PROGRAM } from '../../shared/wire.ts';
+
+export { base58Decode, base58Encode, MEMO_PROGRAM };
 export const KEY_PATH = '.keys/agent.json';
-
-const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
-
-export function base58Encode(bytes: Uint8Array): string {
-  let n = 0n;
-  for (const b of bytes) n = n * 256n + BigInt(b);
-  let out = '';
-  while (n > 0n) {
-    out = ALPHABET[Number(n % 58n)] + out;
-    n /= 58n;
-  }
-  for (const b of bytes) {
-    if (b !== 0) break;
-    out = '1' + out;
-  }
-  return out;
-}
-
-export function base58Decode(s: string): Uint8Array {
-  let n = 0n;
-  for (const c of s) {
-    const v = ALPHABET.indexOf(c);
-    if (v < 0) throw new Error(`Invalid base58 character ${c}`);
-    n = n * 58n + BigInt(v);
-  }
-  const bytes: number[] = [];
-  while (n > 0n) {
-    bytes.unshift(Number(n % 256n));
-    n /= 256n;
-  }
-  for (const c of s) {
-    if (c !== '1') break;
-    bytes.unshift(0);
-  }
-  return Uint8Array.from(bytes);
-}
-
-function compactU16(n: number): number[] {
-  const out: number[] = [];
-  let v = n;
-  for (;;) {
-    let byte = v & 0x7f;
-    v >>= 7;
-    if (v === 0) {
-      out.push(byte);
-      return out;
-    }
-    byte |= 0x80;
-    out.push(byte);
-  }
-}
 
 export interface Keypair {
   publicKey: Uint8Array;
@@ -117,23 +68,7 @@ export async function sendMemo(url: string, kp: Keypair, text: string): Promise<
   const data = new TextEncoder().encode(text);
   if (data.length > 500) throw new Error('Memo too long');
   const { value } = await rpc<{ value: { blockhash: string } }>(url, 'getLatestBlockhash', [{ commitment: 'confirmed' }]);
-  const blockhash = base58Decode(value.blockhash);
-  const program = base58Decode(MEMO_PROGRAM);
-
-  const message = Uint8Array.from([
-    // Header: 1 signer, 0 read-only signers, 1 read-only unsigned (the program).
-    1, 0, 1,
-    ...compactU16(2),
-    ...kp.publicKey,
-    ...program,
-    ...blockhash,
-    ...compactU16(1),
-    1, // program id index
-    ...compactU16(1),
-    0, // the signer, so the memo is attributed to the agent
-    ...compactU16(data.length),
-    ...data,
-  ]);
+  const message = joinParts(memoMessageParts(kp.publicKey, base58Decode(value.blockhash), text));
   const signature = new Uint8Array(sign(null, message, kp.privateKey));
   const tx = Uint8Array.from([...compactU16(1), ...signature, ...message]);
 

@@ -1,0 +1,92 @@
+// Solana wire-format helpers with no Node or browser dependency, shared by
+// the agent (which signs with its own key) and the site's lab (which asks a
+// wallet to sign).
+
+export const MEMO_PROGRAM = 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr';
+
+const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+
+export function base58Encode(bytes: Uint8Array): string {
+  let n = 0n;
+  for (const b of bytes) n = n * 256n + BigInt(b);
+  let out = '';
+  while (n > 0n) {
+    out = ALPHABET[Number(n % 58n)] + out;
+    n /= 58n;
+  }
+  for (const b of bytes) {
+    if (b !== 0) break;
+    out = '1' + out;
+  }
+  return out;
+}
+
+export function base58Decode(s: string): Uint8Array {
+  let n = 0n;
+  for (const c of s) {
+    const v = ALPHABET.indexOf(c);
+    if (v < 0) throw new Error(`Invalid base58 character ${c}`);
+    n = n * 58n + BigInt(v);
+  }
+  const bytes: number[] = [];
+  while (n > 0n) {
+    bytes.unshift(Number(n % 256n));
+    n /= 256n;
+  }
+  for (const c of s) {
+    if (c !== '1') break;
+    bytes.unshift(0);
+  }
+  return Uint8Array.from(bytes);
+}
+
+export function compactU16(n: number): number[] {
+  const out: number[] = [];
+  let v = n;
+  for (;;) {
+    let byte = v & 0x7f;
+    v >>= 7;
+    if (v === 0) {
+      out.push(byte);
+      return out;
+    }
+    byte |= 0x80;
+    out.push(byte);
+  }
+}
+
+export interface MessagePart {
+  name: string;
+  bytes: Uint8Array;
+}
+
+/**
+ * A legacy transaction message with one Memo instruction, split into its
+ * labelled parts so a page can show what each byte is for.
+ */
+export function memoMessageParts(payer: Uint8Array, blockhash: Uint8Array, text: string): MessagePart[] {
+  const data = new TextEncoder().encode(text);
+  const program = base58Decode(MEMO_PROGRAM);
+  return [
+    // 1 signer, 0 read-only signers, 1 read-only unsigned account (the program).
+    { name: 'Header', bytes: Uint8Array.from([1, 0, 1]) },
+    { name: 'Accounts', bytes: Uint8Array.from([...compactU16(2), ...payer, ...program]) },
+    { name: 'Recent blockhash', bytes: blockhash },
+    {
+      name: 'Instruction',
+      bytes: Uint8Array.from([...compactU16(1), 1, ...compactU16(1), 0, ...compactU16(data.length)]),
+    },
+    { name: 'Memo data', bytes: data },
+  ];
+}
+
+export function joinParts(parts: MessagePart[]): Uint8Array {
+  const total = parts.reduce((t, p) => t + p.bytes.length, 0);
+  const out = new Uint8Array(total);
+  let o = 0;
+  for (const p of parts) {
+    out.set(p.bytes, o);
+    o += p.bytes.length;
+  }
+  return out;
+}

@@ -1,0 +1,70 @@
+{
+  "agent": "SismoBit",
+  "sector": "memes",
+  "at": "2026-12-14T13:40:38.574Z",
+  "source": "CoinGecko API",
+  "basket": [
+    {
+      "id": "official-trump",
+      "price": 0.805348
+    },
+    {
+      "id": "pudgy-penguins",
+      "price": 0.00322939
+    },
+    {
+      "id": "bonk",
+      "price": 0.00000187
+    },
+    {
+      "id": "dogwifcoin",
+      "price": 0.113025
+    },
+    {
+      "id": "useless-3",
+      "price": 0.082506
+    },
+    {
+      "id": "fartcoin",
+      "price": 0.058665
+    },
+    {
+      "id": "comedian",
+      "price": 0.052185
+    },
+    {
+      "id": "melania-meme",
+      "price": 0.04468958
+    },
+    {
+      "id": "book-of-meme",
+      "price": 0.00041651
+    },
+    {
+      "id": "moo-deng",
+      "price": 0.02436498
+    },
+    {
+      "id": "zerebro",
+      "price": 0.02419511
+    },
+    {
+      "id": "popcat",
+      "price": 0.02413326
+    }
+  ],
+  "window": 40,
+  "l1": 0.00007824,
+  "score": 19.08,
+  "state": "quiet",
+  "loops": [
+    {
+      "birth": 0.104734,
+      "death": 0.117424
+    },
+    {
+      "birth": 0.116378,
+      "death": 0.124103
+    }
+  ]
+}

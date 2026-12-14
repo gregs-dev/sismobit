@@ -912,7 +912,7 @@ main {
   display: block;
   height: 100%;
   border-radius: 6px;
-  background: var(--lime);
+  background: var(--accent);
   transition: width 1.2s var(--ease);
 }
 
@@ -961,6 +961,280 @@ main {
     display: none;
   }
   .event {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Shape lab */
+.lab {
+  margin-top: 48px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(320px, 0.75fr);
+  gap: 40px;
+  align-items: stretch;
+}
+
+.lab-stage {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  overflow: hidden;
+  background: rgba(246, 246, 242, 0.02);
+  min-height: 520px;
+}
+
+.lab-canvas {
+  width: 100%;
+  height: 100%;
+  min-height: 520px;
+  display: block;
+  cursor: crosshair;
+}
+
+.lab-axis-x,
+.lab-axis-y {
+  position: absolute;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--mute);
+  pointer-events: none;
+}
+
+.lab-axis-x {
+  right: 16px;
+  bottom: 12px;
+}
+
+.lab-axis-y {
+  left: 16px;
+  top: 14px;
+}
+
+.lab-side {
+  display: grid;
+  gap: 26px;
+  align-content: start;
+}
+
+.lab-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lab-presets .btn {
+  padding: 9px 16px;
+  font-size: 13px;
+}
+
+.btn[aria-pressed='true'] {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.lab-scale-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.lab-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 28px;
+}
+
+.lab-stats .fact-value {
+  font-size: clamp(26px, 2.4vw, 36px);
+}
+
+.barcode {
+  position: relative;
+  padding-top: 4px;
+}
+
+.bar-row {
+  position: relative;
+  height: 9px;
+  margin: 6px 0;
+}
+
+.bar-row.thin {
+  height: 4px;
+  margin: 4px 0;
+}
+
+.bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 4px;
+  background: var(--line);
+  transition: background 0.3s;
+}
+
+.bar.loop.on {
+  background: var(--lime);
+}
+
+.bar.piece.on {
+  background: color-mix(in srgb, var(--fg) 55%, transparent);
+}
+
+.bar-cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--lime);
+  pointer-events: none;
+}
+
+.bar-empty {
+  font-size: 13px;
+  color: var(--mute);
+  margin: 8px 0;
+}
+
+/* Proof lab */
+.plab {
+  margin-top: 48px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 34px;
+  align-items: start;
+}
+
+.plab-step {
+  display: grid;
+  gap: 10px;
+}
+
+.plab-step .step-t {
+  margin: 4px 0 0;
+}
+
+.plab-text {
+  width: 100%;
+  min-height: 230px;
+  resize: vertical;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--fg) 3%, transparent);
+  color: var(--fg);
+}
+
+.plab-hash code {
+  display: block;
+  margin-top: 6px;
+  font-family: var(--mono);
+  font-size: 12px;
+  word-break: break-all;
+  line-height: 1.6;
+}
+
+.plab-hash code .diff {
+  background: var(--lime);
+  color: var(--black);
+}
+
+.plab-note {
+  display: block;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--mute);
+}
+
+.linkish {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--fg);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.verdict {
+  margin-top: 6px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+
+.verdict.ok {
+  background: var(--lime);
+  border-color: var(--lime);
+  color: var(--black);
+}
+
+.verdict.bad {
+  background: var(--black);
+  border-color: var(--black);
+  color: var(--white);
+}
+
+.plab-link {
+  font-size: 14px;
+}
+
+.bytes {
+  display: flex;
+  height: 38px;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-top: 6px;
+  gap: 2px;
+}
+
+.bytes i {
+  display: block;
+  min-width: 6px;
+}
+
+.bytes-legend {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--mute);
+}
+
+.bytes-legend span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bytes-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.bytes-legend b {
+  font-family: var(--mono);
+  font-weight: 400;
+  color: var(--fg);
+  margin-left: auto;
+}
+
+@media (max-width: 900px) {
+  .lab,
+  .plab {
     grid-template-columns: 1fr;
   }
 }

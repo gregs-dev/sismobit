@@ -25,6 +25,13 @@ Traders and researchers who hold Solana tokens and want an early, checkable warn
 
 The method follows published work on topological early-warning signals in financial and crypto time series (Gidea and Katz, *Topological data analysis of financial time series: landscapes of crashes*, 2018; Gidea et al., *Topological recognition of critical transitions in time series of cryptocurrencies*, 2020).
 
+### The Lab: for classrooms and the curious
+
+Two interactive sections make the method usable without a wallet or any background:
+
+- **Build a market.** Each day is a point (the moves of two tokens). Click to add days or pick a scenario (calm, swinging, panic, or the real basket). A scale slider grows a bubble around every day: touching bubbles connect, closed rings become loops, filled rings die, and the persistence barcode draws itself alongside. It runs the same TypeScript topology code as the agent, in the browser.
+- **Change one digit, the chain will know.** The visitor edits the agent's latest signed reading and watches its SHA-256 change, compares it live with the memo read from Solana (tampering is detected), sees the byte layout of the Memo transaction (header, accounts, recent blockhash, instruction, data) and can send the same kind of transaction from Phantom on Devnet.
+
 ### Honest backtest
 
 The site compares the shape signal with a plain volatility baseline (20-day volatility of the basket, ranked the same way) on the same crashes: how many crashes each warned about within 14 days, the median lead, the number of alerts and the false alarms. All parameters were fixed before the first run on real data and live in `scripts/lib/config.ts`:
@@ -113,12 +120,13 @@ scripts/
   fetch.ts          builds baskets from CoinGecko categories
   wallet.ts         creates and funds the agent wallet
   test.ts           self-checks
-  lib/tda.ts        Vietoris-Rips persistent homology (H1) and landscapes
   lib/analyze.ts    scores, crashes, backtest, event study, drivers, 3D projection
   lib/liquidity.ts  on-chain DEX liquidity per token
   lib/solana.ts     base58, Memo transactions, JSON-RPC
   lib/coingecko.ts  API client
 shared/types.ts     data contract between agent and site
+shared/tda.ts       persistent homology, used by the agent and the browser lab
+shared/wire.ts      base58 and Memo transaction layout, used by the agent and the lab
 src/                React + TypeScript site
 public/data/        latest data, ledger and reading files written by the agent
 ```

@@ -3,10 +3,24 @@ import type { SectorOutput, SismoData } from '../shared/types.ts';
 import { Cloud } from './Cloud.tsx';
 import { Chart } from './Chart.tsx';
 import { Proof } from './Proof.tsx';
+import { ShapeLab } from './ShapeLab.tsx';
+import { ProofLab } from './ProofLab.tsx';
 import { Drivers, EventChart, LiquidityView, eventSentence } from './Extra.tsx';
 import { ago, fmtDate, fmtPct, fmtScore, loadData, scoreAt, type Scene, type Theme } from './lib.ts';
 
-type SectionId = 'hero' | 'shape' | 'drivers' | 'seismo' | 'scrub' | 'evidence' | 'liquidity' | 'sectors' | 'proof' | 'agent';
+type SectionId =
+  | 'hero'
+  | 'shape'
+  | 'lab'
+  | 'drivers'
+  | 'seismo'
+  | 'scrub'
+  | 'evidence'
+  | 'liquidity'
+  | 'sectors'
+  | 'proof'
+  | 'prooflab'
+  | 'agent';
 
 interface Look {
   theme: Theme;
@@ -20,6 +34,7 @@ interface Look {
 const LOOKS: Record<SectionId, Look> = {
   hero: { theme: 'dark', anchorX: 0.72, anchorY: 0.46, size: 1.2, opacity: 1, mesh: false },
   shape: { theme: 'light', anchorX: 0.78, anchorY: 0.3, size: 0.95, opacity: 0.95, mesh: true },
+  lab: { theme: 'dark', anchorX: 0.5, anchorY: 0.5, size: 1, opacity: 0, mesh: false },
   drivers: { theme: 'dark', anchorX: 0.86, anchorY: 0.26, size: 0.62, opacity: 0.75, mesh: true },
   seismo: { theme: 'light', anchorX: 0.88, anchorY: 0.17, size: 0.42, opacity: 0.6, mesh: false },
   scrub: { theme: 'dark', anchorX: 0.5, anchorY: 0.56, size: 1.25, opacity: 1, mesh: true },
@@ -27,10 +42,24 @@ const LOOKS: Record<SectionId, Look> = {
   liquidity: { theme: 'navy', anchorX: 0.86, anchorY: 0.24, size: 0.6, opacity: 0.45, mesh: false },
   sectors: { theme: 'light', anchorX: 0.5, anchorY: 0.5, size: 1.9, opacity: 0.25, mesh: true },
   proof: { theme: 'dark', anchorX: 0.82, anchorY: 0.3, size: 0.75, opacity: 0.6, mesh: false },
-  agent: { theme: 'light', anchorX: 0.86, anchorY: 0.3, size: 0.6, opacity: 0.45, mesh: false },
+  prooflab: { theme: 'light', anchorX: 0.9, anchorY: 0.2, size: 0.4, opacity: 0.25, mesh: false },
+  agent: { theme: 'navy', anchorX: 0.86, anchorY: 0.3, size: 0.6, opacity: 0.4, mesh: false },
 };
 
-const ORDER: SectionId[] = ['hero', 'shape', 'drivers', 'seismo', 'scrub', 'evidence', 'liquidity', 'sectors', 'proof', 'agent'];
+const ORDER: SectionId[] = [
+  'hero',
+  'shape',
+  'lab',
+  'seismo',
+  'scrub',
+  'evidence',
+  'drivers',
+  'liquidity',
+  'sectors',
+  'proof',
+  'prooflab',
+  'agent',
+];
 
 function Mark() {
   return (
@@ -346,19 +375,23 @@ export function App() {
           </div>
         </section>
 
-        <section className="screen" id="drivers">
-          <p className="eyebrow reveal">Inside the loop</p>
+        <section className="screen" id="lab">
+          <p className="eyebrow reveal">Lab, open to anyone</p>
           <h2 className="title reveal d1">
-            <span>Who is pulling</span>
+            <span>Build a market.</span>
             <span>
-              the shape <em>apart?</em>
+              Watch it form <em>loops.</em>
             </span>
           </h2>
           <p className="lede reveal d2">
-            Each loop is a set of days that circle away from each other. SismoBit measures how much of that stretch
-            comes from each token, so a reading names its causes, not only its size.
+            Here each day is a point: how much token A and token B moved. Click to add days, or pick a scenario. Then
+            grow the bubbles: when two touch, the days connect; when connections close a ring, a loop is born; when the
+            ring fills in, it dies. The barcode on the right is the record of those lives, the same object the agent
+            measures every hour.
           </p>
-          {sector && <Drivers sector={sector} />}
+          <div className="reveal d3">
+            <ShapeLab sector={sector} />
+          </div>
         </section>
 
         <section className="screen" id="seismo">
@@ -530,6 +563,21 @@ export function App() {
           )}
         </section>
 
+        <section className="screen" id="drivers">
+          <p className="eyebrow reveal">Inside the loop</p>
+          <h2 className="title reveal d1">
+            <span>Who is pulling</span>
+            <span>
+              the shape <em>apart?</em>
+            </span>
+          </h2>
+          <p className="lede reveal d2">
+            Each loop is a set of days that circle away from each other. SismoBit measures how much of that stretch
+            comes from each token, so a reading names its causes, not only its size.
+          </p>
+          {sector && <Drivers sector={sector} />}
+        </section>
+
         <section className="screen" id="liquidity">
           <p className="eyebrow reveal">On-chain liquidity</p>
           <h2 className="title reveal d1">
@@ -592,6 +640,21 @@ export function App() {
             straight from the chain. A warning cannot be edited after the fact.
           </p>
           <Proof data={data} refresh={tick} />
+        </section>
+
+        <section className="screen" id="prooflab">
+          <p className="eyebrow reveal">Lab, from a number to a proof</p>
+          <h2 className="title reveal d1">
+            <span>Change one digit.</span>
+            <span>
+              The chain will <em>know.</em>
+            </span>
+          </h2>
+          <p className="lede reveal d2">
+            How a value becomes public evidence without anyone having to trust anyone: a fingerprint, a signature and a
+            shared ledger. Try to forge the agent's reading below.
+          </p>
+          <ProofLab data={data} />
         </section>
 
         <section className="screen" id="agent">

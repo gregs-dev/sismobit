@@ -48,4 +48,10 @@ const { privateKey } = generateKeyPairSync('ed25519');
 const msg = Buffer.from('sismobit');
 assert.ok(verify(null, msg, createPublicKey(privateKey), sign(null, msg, privateKey)));
 
+// 7. The Memo transaction message has the expected layout.
+const { joinParts, memoMessageParts } = await import('../shared/wire.ts');
+const msg2 = joinParts(memoMessageParts(new Uint8Array(32), new Uint8Array(32), 'abc'));
+assert.equal(msg2.length, 3 + 1 + 64 + 32 + 5 + 3, 'memo message length');
+assert.deepEqual([...msg2.slice(0, 4)], [1, 0, 1, 2], 'header and account count');
+
 console.log('All checks passed.');
