@@ -71,6 +71,19 @@ function asBytes(v: unknown): Uint8Array | null {
   return null;
 }
 
+/** Short, key-free description of a wallet answer, shown when something goes wrong. */
+function describe(v: unknown): string {
+  if (v === null || v === undefined) return String(v);
+  if (typeof v === 'string') return `text(${v.length})`;
+  if (v instanceof Uint8Array) return `bytes(${v.length})`;
+  if (Array.isArray(v)) return `array(${v.length})`;
+  if (typeof v === 'object')
+    return `{${Object.entries(v as Record<string, unknown>)
+      .map(([k, x]) => `${k}: ${x instanceof Uint8Array ? `bytes(${x.length})` : Array.isArray(x) ? `array(${x.length})` : typeof x === 'string' ? `text(${x.length})` : typeof x}`)
+      .join(', ')}}`;
+  return typeof v;
+}
+
 /**
  * Phantom's signTransaction answer has changed shape across versions: a 64-byte signature,
  * or the whole signed transaction, as text or bytes, at the top level or under a field.
@@ -181,10 +194,11 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
       setStatus('Approve it in Phantom. SismoBit sends it to Solana Devnet itself, whatever network your wallet shows.');
       const unsigned = unsignedTransaction(message);
       let signature: string;
-      let odd = '';
+      const trace: string[] = [];
       try {
         // Phantom only signs; the page sends to Devnet, so a wallet left on Mainnet cannot misroute it.
         const res: unknown = await provider.request({ method: 'signTransaction', params: { message: base58Encode(unsigned) } });
+        trace.push(`signTransaction gave ${describe(res)}`);
         const signed = signedBytes(res, message);
         setStatus('Signed. Sending to Solana Devnet...');
         signature = await devnet<string>(data.agent.rpc, 'sendTransaction', [
@@ -193,16 +207,20 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
         ]);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
-        if (!/method|not supported|unsupported|unexpected form/i.test(msg)) throw e;
-        odd = /unexpected form/.test(msg) ? msg : '';
+        trace.push(`error: ${msg.slice(0, 120)}`);
+        if (!/method|not supported|unsupported|unexpected form/i.test(msg)) throw new Error(`${msg} [${trace.join('; ')}]`);
         // Phantom builds without a usable signTransaction: let the wallet send, then check where it landed.
         setStatus('Approve once more in Phantom: this version sends the transaction itself.');
-        signature = (await provider.request({ method: 'signAndSendTransaction', params: { message: base58Encode(unsigned) } })).signature;
+        const sent: unknown = await provider.request({ method: 'signAndSendTransaction', params: { message: base58Encode(unsigned) } });
+        trace.push(`signAndSendTransaction gave ${describe(sent)}`);
+        const raw = (sent as { signature?: unknown } | null)?.signature ?? sent;
+        const bytes = asBytes(raw);
+        signature = typeof raw === 'string' ? raw : bytes ? base58Encode(bytes) : '';
       }
       setStatus('Waiting for Solana Devnet to confirm...');
       if (!(await confirmedOnDevnet(data.agent.rpc, signature))) {
         setStatus(
-          `Phantom signed, but the transaction never reached Solana Devnet, so nothing was recorded. In Phantom: Settings, Developer Settings, Testnet Mode, Solana Devnet. Then try again.${odd ? ` (${odd})` : ''}`,
+          `Phantom signed, but the transaction never reached Solana Devnet, so nothing was recorded. In Phantom: Settings, Developer Settings, Testnet Mode, Solana Devnet. Then try again. [${trace.join('; ')}]`,
         );
         return;
       }
