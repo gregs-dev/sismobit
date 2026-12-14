@@ -54,4 +54,29 @@ const msg2 = joinParts(memoMessageParts(new Uint8Array(32), new Uint8Array(32), 
 assert.equal(msg2.length, 3 + 1 + 64 + 32 + 5 + 3, 'memo message length');
 assert.deepEqual([...msg2.slice(0, 4)], [1, 0, 1, 2], 'header and account count');
 
+// 8. Forecasts are judged against the basket's closes in the window.
+const { judgeForecasts } = await import('./lib/forecasts.ts');
+const mkDays = (levels: number[], scores: number[]) =>
+  levels.map((index, k) => ({
+    date: new Date(Date.UTC(2026, 10, 1 + k)).toISOString().slice(0, 10),
+    index,
+    score: scores[k] ?? null,
+    l1: null, volScore: null, loops: [], drivers: [],
+  }));
+// Nov 1 close = 1.00; the basket then slides 12% within the week.
+const sector = { id: 'memes', name: 'Memes', days: mkDays([1, 0.98, 0.95, 0.9, 0.88, 0.92, 0.95, 0.97, 1], [80]) } as never;
+const t = (d: string) => Date.parse(`${d}T12:00:00Z`) / 1000;
+const judged = judgeForecasts(
+  {
+    a: { wallet: 'W1', memo: 'sismobit:forecast|v1|memes|yes', blockTime: t('2026-11-02') },
+    b: { wallet: 'W2', memo: 'sismobit:forecast|v1|memes|no', blockTime: t('2026-11-02') },
+    c: { wallet: 'W1', memo: 'sismobit:forecast|v1|memes|no', blockTime: t('2026-11-02') + 60 },
+  },
+  [sector],
+);
+assert.equal(judged.forecasts.length, 2, 'one forecast per wallet per day');
+assert.ok(judged.forecasts.every((f) => f.outcome === 'yes'), 'a 12% slide beats the 10% question');
+assert.deepEqual(judged.crowd, { right: 1, total: 2 });
+assert.deepEqual(judged.sismobit, { right: 2, total: 2 }, 'score 80 means SismoBit said yes');
+
 console.log('All checks passed.');

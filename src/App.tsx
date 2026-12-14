@@ -5,6 +5,7 @@ import { Chart } from './Chart.tsx';
 import { Proof } from './Proof.tsx';
 import { ShapeLab } from './ShapeLab.tsx';
 import { ProofLab } from './ProofLab.tsx';
+import { ForecastPanel } from './Forecast.tsx';
 import { Drivers, EventChart, LiquidityView, eventSentence } from './Extra.tsx';
 import { ago, fmtDate, fmtPct, fmtScore, loadData, scoreAt, type Scene, type Theme } from './lib.ts';
 
@@ -20,6 +21,7 @@ type SectionId =
   | 'sectors'
   | 'proof'
   | 'prooflab'
+  | 'forecast'
   | 'agent';
 
 interface Look {
@@ -43,6 +45,7 @@ const LOOKS: Record<SectionId, Look> = {
   sectors: { theme: 'light', anchorX: 0.5, anchorY: 0.5, size: 1.9, opacity: 0.25, mesh: true },
   proof: { theme: 'dark', anchorX: 0.82, anchorY: 0.3, size: 0.75, opacity: 0.6, mesh: false },
   prooflab: { theme: 'light', anchorX: 0.9, anchorY: 0.2, size: 0.4, opacity: 0.25, mesh: false },
+  forecast: { theme: 'dark', anchorX: 0.88, anchorY: 0.22, size: 0.55, opacity: 0.5, mesh: true },
   agent: { theme: 'navy', anchorX: 0.86, anchorY: 0.3, size: 0.6, opacity: 0.4, mesh: false },
 };
 
@@ -58,6 +61,7 @@ const ORDER: SectionId[] = [
   'sectors',
   'proof',
   'prooflab',
+  'forecast',
   'agent',
 ];
 
@@ -327,17 +331,6 @@ export function App() {
                 counts how many appear and how long they survive across every scale, using persistent homology from
                 topological data analysis. The highlighted ring is the strongest loop today.
               </p>
-              <p className="refs reveal d3">
-                Method from Gidea and Katz,{' '}
-                <a href="https://doi.org/10.1016/j.physa.2017.09.028" target="_blank" rel="noreferrer">
-                  Landscapes of crashes
-                </a>
-                , Physica A, 2018, and Gidea et al.,{' '}
-                <a href="https://doi.org/10.1016/j.physa.2019.123843" target="_blank" rel="noreferrer">
-                  critical transitions in cryptocurrencies
-                </a>
-                , Physica A, 2020. Studied in universities, rarely turned into a live tool.
-              </p>
             </div>
             {sector && (
               <div className="right-col reveal d3">
@@ -376,7 +369,7 @@ export function App() {
         </section>
 
         <section className="screen" id="lab">
-          <p className="eyebrow reveal">Lab, open to anyone</p>
+          <p className="eyebrow reveal">Try the method yourself</p>
           <h2 className="title reveal d1">
             <span>Build a market.</span>
             <span>
@@ -643,7 +636,7 @@ export function App() {
         </section>
 
         <section className="screen" id="prooflab">
-          <p className="eyebrow reveal">Lab, from a number to a proof</p>
+          <p className="eyebrow reveal">Why the readings can be trusted</p>
           <h2 className="title reveal d1">
             <span>Change one digit.</span>
             <span>
@@ -655,6 +648,22 @@ export function App() {
             shared ledger. Try to forge the agent's reading below.
           </p>
           <ProofLab data={data} />
+        </section>
+
+        <section className="screen" id="forecast">
+          <p className="eyebrow reveal">Your turn</p>
+          <h2 className="title reveal d1">
+            <span>Read the shape.</span>
+            <span>
+              Sign your <em>call.</em>
+            </span>
+          </h2>
+          <p className="lede reveal d2">
+            Answer the same question SismoBit answers, with your own wallet, on Solana. The agent finds every forecast
+            on-chain, judges it with CoinGecko data when the window closes and keeps a public score of traders against
+            the machine.
+          </p>
+          <ForecastPanel data={data} sector={sector} refresh={tick} />
         </section>
 
         <section className="screen" id="agent">

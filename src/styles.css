@@ -1238,3 +1238,55 @@ main {
     grid-template-columns: 1fr;
   }
 }
+
+/* Forecasts */
+.fc {
+  margin-top: 48px;
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 56px;
+  align-items: start;
+}
+
+.fc-ask {
+  display: grid;
+  gap: 16px;
+}
+
+.fc-q {
+  margin: 0;
+  font-size: clamp(24px, 2.4vw, 36px);
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+
+.fc-q b {
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.fc-buttons {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fc-tally {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+}
+
+.fc-row {
+  grid-template-columns: 110px minmax(0, 1fr) 70px 150px 80px;
+}
+
+a.badge {
+  text-decoration: none;
+}
+
+@media (max-width: 900px) {
+  .fc {
+    grid-template-columns: 1fr;
+  }
+}

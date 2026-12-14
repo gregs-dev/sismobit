@@ -63,18 +63,38 @@ export interface MessagePart {
 /**
  * A legacy transaction message with one Memo instruction, split into its
  * labelled parts so a page can show what each byte is for.
+ *
+ * `watchers` are extra read-only accounts listed in the transaction but not
+ * passed to the Memo program. They make the transaction show up when anyone
+ * queries those addresses, which is how the agent finds visitors' forecasts.
  */
-export function memoMessageParts(payer: Uint8Array, blockhash: Uint8Array, text: string): MessagePart[] {
+export function memoMessageParts(
+  payer: Uint8Array,
+  blockhash: Uint8Array,
+  text: string,
+  watchers: Uint8Array[] = [],
+): MessagePart[] {
   const data = new TextEncoder().encode(text);
   const program = base58Decode(MEMO_PROGRAM);
+  const keys: number[] = [];
+  for (const w of watchers) keys.push(...w);
   return [
-    // 1 signer, 0 read-only signers, 1 read-only unsigned account (the program).
-    { name: 'Header', bytes: Uint8Array.from([1, 0, 1]) },
-    { name: 'Accounts', bytes: Uint8Array.from([...compactU16(2), ...payer, ...program]) },
+    // 1 signer, 0 read-only signers, then the read-only unsigned accounts.
+    { name: 'Header', bytes: Uint8Array.from([1, 0, 1 + watchers.length]) },
+    {
+      name: 'Accounts',
+      bytes: Uint8Array.from([...compactU16(2 + watchers.length), ...payer, ...keys, ...program]),
+    },
     { name: 'Recent blockhash', bytes: blockhash },
     {
       name: 'Instruction',
-      bytes: Uint8Array.from([...compactU16(1), 1, ...compactU16(1), 0, ...compactU16(data.length)]),
+      bytes: Uint8Array.from([
+        ...compactU16(1),
+        1 + watchers.length, // program id index
+        ...compactU16(1),
+        0, // the signer
+        ...compactU16(data.length),
+      ]),
     },
     { name: 'Memo data', bytes: data },
   ];

@@ -71,7 +71,7 @@ interface Props {
 }
 
 /**
- * A classroom version of what the agent does: days are points in a plane,
+ * A hands-on version of what the agent does: days are points in a plane,
  * each point grows a bubble of radius r/2, touching bubbles connect, closed
  * rings are loops, and the barcode records when each loop is born and filled.
  */

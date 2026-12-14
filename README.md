@@ -25,12 +25,14 @@ Traders and researchers who hold Solana tokens and want an early, checkable warn
 
 The method follows published work on topological early-warning signals in financial and crypto time series (Gidea and Katz, *Topological data analysis of financial time series: landscapes of crashes*, 2018; Gidea et al., *Topological recognition of critical transitions in time series of cryptocurrencies*, 2020).
 
-### The Lab: for classrooms and the curious
+### Try it yourself
 
-Two interactive sections make the method usable without a wallet or any background:
+SismoBit is a market tool first. Three interactive sections let any trader see how it works and check it, without a wallet or a background in topology (which also makes them useful for teaching the method):
 
 - **Build a market.** Each day is a point (the moves of two tokens). Click to add days or pick a scenario (calm, swinging, panic, or the real basket). A scale slider grows a bubble around every day: touching bubbles connect, closed rings become loops, filled rings die, and the persistence barcode draws itself alongside. It runs the same TypeScript topology code as the agent, in the browser.
 - **Change one digit, the chain will know.** The visitor edits the agent's latest signed reading and watches its SHA-256 change, compares it live with the memo read from Solana (tampering is detected), sees the byte layout of the Memo transaction (header, accounts, recent blockhash, instruction, data) and can send the same kind of transaction from Phantom on Devnet.
+
+- **Sign your call.** Visitors answer the question SismoBit answers (will this basket fall 10% for memes, 6% for the ecosystem, below today's level within 7 days?) by signing a Memo with their own Phantom wallet on Devnet. The transaction also lists the agent's address as a read-only account, so the agent finds it in its own history, judges it with CoinGecko closes when the window ends, and publishes a scoreboard of visitors against SismoBit's call on the same days.
 
 ### Honest backtest
 
@@ -110,6 +112,8 @@ The client (`scripts/lib/coingecko.ts`) paces calls under the Demo limit and bac
 - **Signed readings.** Every hour, for each basket, the agent sends a transaction with one instruction to the SPL Memo program carrying `sismobit:v1|sector|time|score|state|sha256=<hash of the reading file>`. The transaction is built and signed from the wire format in `scripts/lib/solana.ts`, with no SDK.
 - **Verification from the chain.** The site calls `getSignaturesForAddress` on the agent wallet, reads the memos, re-hashes each reading file in the browser and shows *Verified* only when the hash matches. Links go to Solana Explorer.
 
+- **Visitor wallets.** The site builds a Memo transaction in the browser and asks Phantom to sign and send it (`signAndSendTransaction`). Forecasts are read back with `getSignaturesForAddress` and `getTransaction`, so the scoreboard depends only on what is on-chain.
+
 This turns the warning system into a public, append-only track record: an alert exists on Solana before the crash it warns about, or it does not exist.
 
 ## Project structure
@@ -122,6 +126,7 @@ scripts/
   test.ts           self-checks
   lib/analyze.ts    scores, crashes, backtest, event study, drivers, 3D projection
   lib/liquidity.ts  on-chain DEX liquidity per token
+  lib/forecasts.ts  visitors' on-chain forecasts and the scoreboard
   lib/solana.ts     base58, Memo transactions, JSON-RPC
   lib/coingecko.ts  API client
 shared/types.ts     data contract between agent and site

@@ -15,6 +15,7 @@ import { BASKET_VERSION, METHOD, SECTORS } from './lib/config.ts';
 import { marketsByIds } from './lib/coingecko.ts';
 import { analyze } from './lib/analyze.ts';
 import { attachLiquidity } from './lib/liquidity.ts';
+import { updateForecasts } from './lib/forecasts.ts';
 import { fetchSector } from './fetch.ts';
 import { explorerTx, getBalance, loadKeypair, sendMemo } from './lib/solana.ts';
 import type { RawSector } from './lib/series.ts';
@@ -194,6 +195,15 @@ async function cycle(): Promise<void> {
     }
   }
   writeFileSync(LEDGER, JSON.stringify(ledger.slice(-300), null, 1));
+
+  if (kp) {
+    try {
+      const n = await updateForecasts(env.solanaRpc, kp.address, sectors);
+      log(`${n} public forecast${n === 1 ? '' : 's'} on record.`);
+    } catch (e) {
+      log(`Could not read forecasts from Solana: ${e instanceof Error ? e.message : e}`);
+    }
+  }
 }
 
 /** Commits the new readings and pushes them, so the hosted site (Vercel) redeploys. */

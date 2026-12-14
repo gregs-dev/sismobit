@@ -1,0 +1,169 @@
+import { useEffect, useState } from 'react';
+import type { ForecastData, SectorOutput, SismoData } from '../shared/types.ts';
+import { base58Decode, base58Encode, joinParts, memoMessageParts } from '../shared/wire.ts';
+import { explorerTx, fmtDate, fmtScore } from './lib.ts';
+import { phantom, walletError } from './phantom.ts';
+
+async function loadForecasts(): Promise<ForecastData | null> {
+  try {
+    const res = await fetch(`/data/forecasts.json?t=${Date.now()}`);
+    return res.ok ? ((await res.json()) as ForecastData) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function latestBlockhash(url: string): Promise<string> {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getLatestBlockhash', params: [{ commitment: 'confirmed' }] }),
+  });
+  const body = (await res.json()) as { result?: { value: { blockhash: string } }; error?: { message: string } };
+  if (!body.result) throw new Error(body.error?.message ?? 'Solana RPC did not answer');
+  return body.result.value.blockhash;
+}
+
+const short = (a: string) => `${a.slice(0, 4)}...${a.slice(-4)}`;
+
+interface Props {
+  data: SismoData | null;
+  sector: SectorOutput | null;
+  refresh: number;
+}
+
+/**
+ * Visitors sign a yes-or-no forecast on Solana with their own wallet. The
+ * agent finds it on-chain, judges it with CoinGecko data after the window
+ * closes, and scores the crowd against SismoBit's own call.
+ */
+export function ForecastPanel({ data, sector, refresh }: Props) {
+  const [fc, setFc] = useState<ForecastData | null>(null);
+  const [status, setStatus] = useState('');
+  const [sig, setSig] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    loadForecasts().then(setFc);
+  }, [refresh]);
+
+  const q = fc?.questions.find((x) => x.sector === sector?.id);
+  const drop = q ? Math.round(q.drop * 100) : Math.round((sector?.crashDrop ?? 0.25) * 40);
+  const days = q?.days ?? 7;
+  const tense = q?.tenseScore ?? 70;
+  const score = sector?.live.score ?? null;
+  const sismoCall = score === null ? null : score >= tense ? 'yes' : 'no';
+
+  const send = async (call: 'yes' | 'no') => {
+    setSig(null);
+    const provider = phantom();
+    const agent = data?.agent.address;
+    if (!sector || !agent) {
+      setStatus('The agent has no wallet yet, so forecasts cannot be recorded.');
+      return;
+    }
+    if (!provider) {
+      setStatus('Phantom was not found in this browser. Install it from phantom.com to sign a forecast.');
+      return;
+    }
+    setBusy(true);
+    try {
+      setStatus('Connecting to your wallet...');
+      const me = (await provider.connect()).publicKey.toString();
+      const blockhash = await latestBlockhash(data.agent.rpc);
+      const memo = `sismobit:forecast|v1|${sector.id}|${call}`;
+      const message = joinParts(memoMessageParts(base58Decode(me), base58Decode(blockhash), memo, [base58Decode(agent)]));
+      setStatus('Approve it in Phantom. The wallet must be on Devnet.');
+      const res = await provider.request({ method: 'signAndSendTransaction', params: { message: base58Encode(message) } });
+      setSig(res.signature);
+      setStatus(
+        `Recorded on Solana from ${short(me)}. The agent will pick it up on its next reading and judge it on ${fmtDate(
+          new Date(Date.now() + (days - 1) * 864e5).toISOString(),
+        )}.`,
+      );
+    } catch (e) {
+      setStatus(walletError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const pct = (t: { right: number; total: number } | undefined) =>
+    t && t.total ? `${Math.round((t.right / t.total) * 100)}%` : '—';
+  const list = (fc?.forecasts ?? []).slice(0, 8);
+
+  return (
+    <div className="fc">
+      <div className="fc-ask reveal d2">
+        <div className="fact-label">{sector?.name ?? 'Basket'}, the question</div>
+        <p className="fc-q">
+          Will the basket fall <b>{drop}% or more</b> below today's level at any point in the next <b>{days} days</b>?
+        </p>
+        <div className="fc-buttons">
+          <button className="btn solid" disabled={busy} onClick={() => send('yes')}>
+            Yes, it tears
+          </button>
+          <button className="btn" disabled={busy} onClick={() => send('no')}>
+            No, it holds
+          </button>
+        </div>
+        {status && <p className="plab-note">{status}</p>}
+        {sig && (
+          <a className="plab-link" href={explorerTx(sig)} target="_blank" rel="noreferrer">
+            Your forecast on Solana Explorer
+          </a>
+        )}
+        <p className="fine">
+          SismoBit reads {fmtScore(score)} right now, so its own answer is{' '}
+          <b>{sismoCall === null ? 'not ready' : sismoCall === 'yes' ? 'yes' : 'no'}</b> (yes from {tense} up). Your
+          answer is a Memo signed by your wallet on Solana Devnet with test SOL; it costs nothing real. One forecast
+          per wallet, per basket, per day.
+        </p>
+      </div>
+
+      <div className="fc-board reveal d3">
+        <div className="fc-tally">
+          <div>
+            <div className="fact-label">Visitors right</div>
+            <div className="big-number" style={{ fontSize: 'clamp(48px, 5vw, 84px)' }}>
+              {pct(fc?.crowd)}
+            </div>
+            <div className="plab-note">
+              {fc?.crowd.right ?? 0} of {fc?.crowd.total ?? 0} judged
+            </div>
+          </div>
+          <div>
+            <div className="fact-label">SismoBit right</div>
+            <div className="big-number" style={{ fontSize: 'clamp(48px, 5vw, 84px)' }}>
+              {pct(fc?.sismobit)}
+            </div>
+            <div className="plab-note">
+              {fc?.sismobit.right ?? 0} of {fc?.sismobit.total ?? 0} judged, same days
+            </div>
+          </div>
+        </div>
+        <div className="ledger" style={{ marginTop: 28 }}>
+          {list.length === 0 && <p className="plab-note">No forecast yet. Be the first.</p>}
+          {list.map((f) => (
+            <div className="ledger-row fc-row" key={f.signature}>
+              <span className="mono">{short(f.wallet)}</span>
+              <span>{fc?.questions.find((x) => x.sector === f.sector)?.name ?? f.sector}</span>
+              <span>{f.call === 'yes' ? 'Tears' : 'Holds'}</span>
+              <span className="mono">
+                {f.outcome === null ? `judged ${fmtDate(f.resolvesOn)}` : `${(f.worst ?? 0) * 100 > 0 ? '+' : ''}${((f.worst ?? 0) * 100).toFixed(1)}% low`}
+              </span>
+              <a
+                className={`badge ${f.outcome === null ? '' : f.call === f.outcome ? 'ok' : 'bad'}`}
+                href={explorerTx(f.signature)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {f.outcome === null ? 'Open' : f.call === f.outcome ? 'Right' : 'Wrong'}
+              </a>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

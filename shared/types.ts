@@ -191,3 +191,41 @@ export function stateOf(score: number | null): State {
   if (score < 95) return 'tense';
   return 'tearing';
 }
+
+export interface ForecastQuestion {
+  sector: string;
+  name: string;
+  /** Drop from the starting level that makes the answer "yes", 0 to 1. */
+  drop: number;
+  days: number;
+  tenseScore: number;
+}
+
+export interface Forecast {
+  signature: string;
+  wallet: string;
+  sector: string;
+  call: 'yes' | 'no';
+  at: string;
+  /** UTC date whose close is the starting level. */
+  startDate: string;
+  resolvesOn: string;
+  sismobitCall: 'yes' | 'no' | null;
+  /** What happened, once the window has closed. */
+  outcome: 'yes' | 'no' | null;
+  /** Lowest basket level in the window relative to the start, once known. */
+  worst: number | null;
+}
+
+export interface Tally {
+  right: number;
+  total: number;
+}
+
+export interface ForecastData {
+  generatedAt: string;
+  questions: ForecastQuestion[];
+  forecasts: Forecast[];
+  crowd: Tally;
+  sismobit: Tally;
+}

@@ -60,3 +60,15 @@ export const EXCLUDED_SYMBOLS = new Set([
   'usdc', 'usdt', 'pyusd', 'usds', 'usde', 'dai', 'fdusd', 'usdg', 'eurc', 'usd1', 'susd',
   'usdy', 'paxg', 'xaut', 'wbtc', 'cbbtc', 'weth', 'wsol', 'sol-wormhole', 'tbtc', 'zbtc',
 ]);
+
+/**
+ * Public forecasts. A visitor answers: will this basket fall at least
+ * `dropShare` x its crash threshold below today's level within `days` days?
+ * SismoBit's own answer at the same moment is "yes" when its score is at or
+ * above `tenseScore`.
+ */
+export const FORECAST = {
+  days: 7,
+  dropShare: 0.4,
+  tenseScore: 70,
+} as const;

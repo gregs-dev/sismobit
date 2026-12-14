@@ -1,20 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { LedgerEntry, SismoData } from '../shared/types.ts';
-import { base58Decode, base58Encode, joinParts, memoMessageParts } from '../shared/wire.ts';
+import { base58Decode, memoMessageParts } from '../shared/wire.ts';
 import { chainMemos, explorerTx, loadLedger, sha256Hex } from './lib.ts';
-
-interface PhantomProvider {
-  isPhantom?: boolean;
-  connect: () => Promise<{ publicKey: { toString(): string } }>;
-  request: (args: { method: string; params: unknown }) => Promise<{ signature: string }>;
-}
-
-declare global {
-  interface Window {
-    phantom?: { solana?: PhantomProvider };
-    solana?: PhantomProvider;
-  }
-}
 
 const PART_COLORS = ['#0a0a0a', '#1f3fae', '#7c8bb8', '#c8f53a', '#d9d7cf'];
 
@@ -34,9 +21,8 @@ async function rpc<T>(url: string, method: string, params: unknown[]): Promise<T
 }
 
 /**
- * Teaches the path from a number to a public proof: hashing, tamper
- * detection against a real memo on Solana, the bytes of a transaction, and
- * optionally sending one from the visitor's own wallet on Devnet.
+ * Shows the path from a number to a public proof: hashing, tamper
+ * detection against a real memo on Solana, and the bytes of a transaction.
  */
 export function ProofLab({ data }: { data: SismoData | null }) {
   // Step 1 and 2: a real signed reading that the visitor can edit.
@@ -97,13 +83,12 @@ export function ProofLab({ data }: { data: SismoData | null }) {
 
   // Step 3: the transaction bytes.
   const [blockhash, setBlockhash] = useState<string | null>(null);
-  const [payer, setPayer] = useState<string | null>(null);
   const memoText = `sismobit:lab|sha256=${hash || '0'.repeat(64)}`;
   const parts = useMemo(() => {
-    const p = payer ? base58Decode(payer) : new Uint8Array(32);
+    const p = new Uint8Array(32);
     const b = blockhash ? base58Decode(blockhash) : new Uint8Array(32);
     return memoMessageParts(p, b, memoText);
-  }, [payer, blockhash, memoText]);
+  }, [blockhash, memoText]);
   const totalBytes = parts.reduce((t, p) => t + p.bytes.length, 0);
 
   const rpcUrl = data?.agent.rpc ?? 'https://api.devnet.solana.com';
@@ -112,46 +97,6 @@ export function ProofLab({ data }: { data: SismoData | null }) {
       .then((r) => setBlockhash(r.value.blockhash))
       .catch(() => setBlockhash(null));
   }, [rpcUrl]);
-
-  // Step 4: send it from your wallet.
-  const [status, setStatus] = useState('');
-  const [sig, setSig] = useState<string | null>(null);
-  const provider = typeof window !== 'undefined' ? (window.phantom?.solana ?? window.solana) : undefined;
-
-  const send = async () => {
-    setSig(null);
-    if (!provider?.isPhantom) {
-      setStatus('Phantom was not found in this browser. Install it from phantom.com to try this step.');
-      return;
-    }
-    try {
-      setStatus('Connecting to your wallet...');
-      const { publicKey } = await provider.connect();
-      const me = publicKey.toString();
-      setPayer(me);
-      const { value } = await rpc<{ value: { blockhash: string } }>(rpcUrl, 'getLatestBlockhash', [
-        { commitment: 'confirmed' },
-      ]);
-      setBlockhash(value.blockhash);
-      const message = joinParts(memoMessageParts(base58Decode(me), base58Decode(value.blockhash), memoText));
-      setStatus('Approve the transaction in Phantom. It must be set to Devnet.');
-      const res = await provider.request({
-        method: 'signAndSendTransaction',
-        params: { message: base58Encode(message) },
-      });
-      setSig(res.signature);
-      setStatus('Sent. Solana Devnet is confirming it.');
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      setStatus(
-        /blockhash/i.test(msg)
-          ? 'Your wallet is not on Devnet. In Phantom: Settings, Developer Settings, Testnet Mode, Solana Devnet. Then try again.'
-          : /insufficient|0x1|debit/i.test(msg)
-            ? 'Your Devnet wallet needs test SOL. Get some free at faucet.solana.com.'
-            : `Not sent: ${msg}`,
-      );
-    }
-  };
 
   return (
     <div className="plab">
@@ -230,15 +175,9 @@ export function ProofLab({ data }: { data: SismoData | null }) {
             </span>
           ))}
         </div>
-        <button className="btn solid" onClick={send} style={{ marginTop: 22 }}>
-          Sign it with Phantom on Devnet
-        </button>
-        {status && <p className="plab-note" style={{ marginTop: 12 }}>{status}</p>}
-        {sig && (
-          <a className="plab-link" href={explorerTx(sig)} target="_blank" rel="noreferrer">
-            Your transaction on Solana Explorer
-          </a>
-        )}
+        <a className="btn solid" href="#forecast" style={{ marginTop: 22, textDecoration: 'none', justifySelf: 'start' }}>
+          Sign one yourself
+        </a>
       </div>
     </div>
   );
