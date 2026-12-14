@@ -235,7 +235,7 @@ The current selection rules are version 5. Their evolution is documented in the 
 
 SismoBit produces three measurements for each basket:
 
-1. Shape instability.
+1. Shape score (topological instability).
 2. Token network coupling.
 3. Volatility.
 
@@ -383,7 +383,7 @@ SismoBit calculates the standard deviation of basket returns over 20 days and ra
 
 This provides a baseline for evaluating whether topological measurements add information beyond ordinary market volatility.
 
-If shape instability does not provide additional information compared with volatility, the topological signal has not demonstrated an advantage.
+If the shape score does not provide additional information compared with volatility, the topological signal has not demonstrated an advantage.
 
 ### Implementation Parameters
 
@@ -522,7 +522,7 @@ Alerts younger than 14 days are not judged yet. **No confidence intervals are re
 
 **The Meme basket**
 
-No signal warned before either evaluated crash. The closest case was the November 14 decline of 35%, when the shape score rose from 3 to 68 without crossing the 95 alert line.
+No signal warned before either evaluated crash. The closest case was the November 14 decline, which deepened to 35% below the recent high, when the shape score rose from 3 to 68 without crossing the 95 alert line.
 
 **The Ecosystem basket**
 
@@ -737,7 +737,7 @@ A one-year chart of shape score, network coupling and volatility, with crash per
 
 ### 3. Replay and compare two dates
 
-Visitors move through the year and watch the point cloud and the token network change, with the score, the basket level and the tokens pulling the shape on each day. The timeline marks alerts and crashes, and "Play the year" animates it.
+Visitors move through the year and watch the point cloud and the token network change, with the shape score, how far the basket sits below its 14-day high, and the tokens pulling the shape on each day. The timeline marks alerts and crashes, and "Play the year" animates it.
 
 "Pin this day" fixes a date; dragging to another opens the comparison described in [Historical Comparison](#historical-comparison).
 
@@ -782,7 +782,7 @@ Visitors submit their own forecasts with Phantom on Devnet. The page shows recen
 
 ## Reproducible Research
 
-Every reading published from December 14, 2026 onward can be recomputed exactly by anyone, offline:
+Every reading signed since December 14, 2026, 19:13 UTC can be recomputed exactly by anyone, offline:
 
 1. **Basket composition:** the reading lists its tokens (`basket`) and the rules version (`basketVersion`).
 2. **Input data:** the reading names the daily closes it was computed from (`inputs.file`, under `public/data/inputs/`) and their SHA-256 (`inputs.sha256`). The agent publishes a new inputs file every time it refreshes a basket's history.
@@ -790,17 +790,20 @@ Every reading published from December 14, 2026 onward can be recomputed exactly 
 4. **Recompute:** `npm run reproduce -- public/data/readings/<basket>/<file>.json` checks the inputs hash, runs the same analysis code, and compares the L1 norm, shape score, state, curvature, network score and link count with the published values.
 5. **Verify the record:** the script hashes the reading, matches it with the ledger and prints the Solana Explorer link of its Memo transaction, whose memo must end with the same SHA-256.
 
+Output for `public/data/readings/memes/20261214-191330.json`:
+
 ```text
-OK   inputs file matches the hash inside the reading
-OK   shape L1 norm  (0.00006074 vs 0.00006074)
+OK   inputs file matches the hash inside the reading  (public/data/inputs/memes/20261214-171054.json)
+OK   shape L1 norm  (0.00006075 vs 0.00006075)
 OK   shape score  (13.85 vs 13.85)
 OK   state  (quiet)
 OK   network curvature  (-16 vs -16)
 OK   network score  (99.08 vs 99.08)
 OK   network links  (55)
+OK   reading hash matches the ledger  (15f29a42...5ef4)
 ```
 
-The fixed parameters live in `scripts/lib/config.ts`, the rules versions in the [method changelog](#method-changelog), and every change to the code is in the Git history. Readings signed before inputs were published (December 14, 2026, before the agent update) can be verified on chain but not recomputed.
+The fixed parameters live in `scripts/lib/config.ts`, the rules versions in the [method changelog](#method-changelog), and every change to the code is in the Git history. Readings signed before inputs were published (before December 14, 2026, 19:13 UTC) can be verified on chain but not recomputed.
 
 ---
 
@@ -808,7 +811,7 @@ The fixed parameters live in `scripts/lib/config.ts`, the rules versions in the 
 
 | Claim | Where to check it |
 |---|---|
-| Readings are signed on Solana | Agent wallet [Hf4qtAGJ...Fw2Q3](https://explorer.solana.com/address/Hf4qtAGJkKaEviM5Yimxo5mu2o5QN83GAeXVLF1sw2Q3?cluster=devnet); example memo [44EMMbcs...WoC](https://explorer.solana.com/tx/44EMMbcsTyvnu5uHFxq7BQkepPu5gSa8H9ivQoBgHrDFvxNKYAcPGE2THWSVudMai4nq5maUnncRLLD1BfmBYWoC?cluster=devnet) for [this reading](public/data/readings/memes/20261214-173958.json) (SHA-256 `76f97f6e...198b`) |
+| Readings are signed on Solana | Agent wallet [Hf4qtAGJ...1sw2Q3](https://explorer.solana.com/address/Hf4qtAGJkKaEviM5Yimxo5mu2o5QN83GAeXVLF1sw2Q3?cluster=devnet); example memo [44EMMbcs...WoC](https://explorer.solana.com/tx/44EMMbcsTyvnu5uHFxq7BQkepPu5gSa8H9ivQoBgHrDFvxNKYAcPGE2THWSVudMai4nq5maUnncRLLD1BfmBYWoC?cluster=devnet) for [this reading](public/data/readings/memes/20261214-173958.json) (SHA-256 `76f97f6e...198b`) |
 | Every reading file and its hash | [`public/data/readings/`](public/data/readings) and [`public/data/ledger.json`](public/data/ledger.json) |
 | The data behind each reading | [`public/data/inputs/`](public/data/inputs) |
 | Backtest rules hold (no look-ahead, cooldowns, crash dating) | [`scripts/test.ts`](scripts/test.ts), run with `npm test` |
@@ -1200,7 +1203,7 @@ A third record has the same cause, found later: agent processes started before t
 
 The fixes: file names include seconds, and the agent takes a lock (`.agent.lock`, holding its process id) and refuses to start while another copy is running.
 
-The two records stay in the ledger for transparency. They are listed in `public/data/incidents.json`, identified by transaction signature, so any change to that list is visible in the Git history. The website labels them "Known incident" in amber, with the explanation and links to both transactions. The red "Mismatch" label is reserved for differences without an explanation; there are none.
+These three records stay in the ledger for transparency. They are listed in `public/data/incidents.json`, identified by transaction signature, so any change to that list is visible in the Git history. The website labels them "Known incident" in amber, with the explanation and links to both transactions. The red "Mismatch" label is reserved for differences without an explanation; there are none.
 
 ---
 
