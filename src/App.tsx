@@ -3,9 +3,10 @@ import type { SectorOutput, SismoData } from '../shared/types.ts';
 import { Cloud } from './Cloud.tsx';
 import { Chart } from './Chart.tsx';
 import { Proof } from './Proof.tsx';
+import { Drivers, EventChart, LiquidityView, eventSentence } from './Extra.tsx';
 import { ago, fmtDate, fmtPct, fmtScore, loadData, scoreAt, type Scene, type Theme } from './lib.ts';
 
-type SectionId = 'hero' | 'shape' | 'seismo' | 'scrub' | 'evidence' | 'sectors' | 'proof' | 'agent';
+type SectionId = 'hero' | 'shape' | 'drivers' | 'seismo' | 'scrub' | 'evidence' | 'liquidity' | 'sectors' | 'proof' | 'agent';
 
 interface Look {
   theme: Theme;
@@ -19,15 +20,17 @@ interface Look {
 const LOOKS: Record<SectionId, Look> = {
   hero: { theme: 'dark', anchorX: 0.72, anchorY: 0.46, size: 1.2, opacity: 1, mesh: false },
   shape: { theme: 'light', anchorX: 0.78, anchorY: 0.3, size: 0.95, opacity: 0.95, mesh: true },
+  drivers: { theme: 'dark', anchorX: 0.86, anchorY: 0.26, size: 0.62, opacity: 0.75, mesh: true },
   seismo: { theme: 'light', anchorX: 0.88, anchorY: 0.17, size: 0.42, opacity: 0.6, mesh: false },
   scrub: { theme: 'dark', anchorX: 0.5, anchorY: 0.56, size: 1.25, opacity: 1, mesh: true },
   evidence: { theme: 'light', anchorX: 0.84, anchorY: 0.26, size: 0.62, opacity: 0.55, mesh: false },
-  sectors: { theme: 'navy', anchorX: 0.5, anchorY: 0.5, size: 1.9, opacity: 0.32, mesh: true },
+  liquidity: { theme: 'navy', anchorX: 0.86, anchorY: 0.24, size: 0.6, opacity: 0.45, mesh: false },
+  sectors: { theme: 'light', anchorX: 0.5, anchorY: 0.5, size: 1.9, opacity: 0.25, mesh: true },
   proof: { theme: 'dark', anchorX: 0.82, anchorY: 0.3, size: 0.75, opacity: 0.6, mesh: false },
   agent: { theme: 'light', anchorX: 0.86, anchorY: 0.3, size: 0.6, opacity: 0.45, mesh: false },
 };
 
-const ORDER: SectionId[] = ['hero', 'shape', 'seismo', 'scrub', 'evidence', 'sectors', 'proof', 'agent'];
+const ORDER: SectionId[] = ['hero', 'shape', 'drivers', 'seismo', 'scrub', 'evidence', 'liquidity', 'sectors', 'proof', 'agent'];
 
 function Mark() {
   return (
@@ -203,6 +206,16 @@ export function App() {
   const scrubScore = sector ? scoreAt(sector, scrubAt) : null;
   const scrubIndex = sector ? (scrubAt >= liveEnd ? (sector.days.at(-1)?.index ?? 1) * (1 + sector.live.basketChange) : sector.days[scrubAt]?.index ?? 1) : 1;
 
+  const scrubPull = sector
+    ? (scrubAt >= liveEnd
+        ? sector.live.drivers.slice(0, 2).map((d) => [d.coin, d.share] as [number, number])
+        : (sector.days[scrubAt]?.drivers ?? []).slice(0, 2)
+      )
+        .map(([i]) => sector.coins[i]?.symbol)
+        .filter(Boolean)
+        .join(' ')
+    : '';
+
   const better = (a: number | null, b: number | null, higher = true) =>
     a !== null && b !== null && (higher ? a > b : a < b);
 
@@ -285,6 +298,17 @@ export function App() {
                 counts how many appear and how long they survive across every scale, using persistent homology from
                 topological data analysis. The highlighted ring is the strongest loop today.
               </p>
+              <p className="refs reveal d3">
+                Method from Gidea and Katz,{' '}
+                <a href="https://doi.org/10.1016/j.physa.2017.09.028" target="_blank" rel="noreferrer">
+                  Landscapes of crashes
+                </a>
+                , Physica A, 2018, and Gidea et al.,{' '}
+                <a href="https://doi.org/10.1016/j.physa.2019.123843" target="_blank" rel="noreferrer">
+                  critical transitions in cryptocurrencies
+                </a>
+                , Physica A, 2020. Studied in universities, rarely turned into a live tool.
+              </p>
             </div>
             {sector && (
               <div className="right-col reveal d3">
@@ -320,6 +344,21 @@ export function App() {
               </div>
             )}
           </div>
+        </section>
+
+        <section className="screen" id="drivers">
+          <p className="eyebrow reveal">Inside the loop</p>
+          <h2 className="title reveal d1">
+            <span>Who is pulling</span>
+            <span>
+              the shape <em>apart?</em>
+            </span>
+          </h2>
+          <p className="lede reveal d2">
+            Each loop is a set of days that circle away from each other. SismoBit measures how much of that stretch
+            comes from each token, so a reading names its causes, not only its size.
+          </p>
+          {sector && <Drivers sector={sector} />}
         </section>
 
         <section className="screen" id="seismo">
@@ -358,6 +397,10 @@ export function App() {
                     Basket since start
                     <b>{fmtPct(scrubIndex - 1)}</b>
                   </div>
+                  <div>
+                    Pulling
+                    <b>{scrubPull || '—'}</b>
+                  </div>
                   <button className="btn solid" onClick={startPlay}>
                     {playing ? 'Pause' : 'Play the year'}
                   </button>
@@ -377,10 +420,10 @@ export function App() {
                   aria-label="Day"
                 />
                 <div className="ticks">
-                  {sector.alerts.map((a) => (
+                  {sector.alerts.filter((a) => a.i >= firstEnd).map((a) => (
                     <span key={`a${a.i}`} style={{ left: `${((a.i - firstEnd) / (liveEnd - firstEnd)) * 100}%` }} />
                   ))}
-                  {sector.crashes.map((c) => (
+                  {sector.crashes.filter((c) => c.i >= firstEnd).map((c) => (
                     <span className="crash" key={`c${c.i}`} style={{ left: `${((c.i - firstEnd) / (liveEnd - firstEnd)) * 100}%` }} />
                   ))}
                 </div>
@@ -466,8 +509,36 @@ export function App() {
                 {ev.scoredFrom ? fmtDate(ev.scoredFrom) : '—'}, {ev.crashes} crashes detected, {ev.evaluable} with enough
                 history to judge. Alerts younger than the horizon are left out of the false alarm count.
               </p>
+              {ev.eventStudy && (
+                <div className="event">
+                  <div className="reveal d2">
+                    <EventChart es={ev.eventStudy} />
+                  </div>
+                  <div className="reveal d3">
+                    <div className="fact-label">Event study</div>
+                    <p className="story" style={{ marginTop: 12 }}>
+                      {eventSentence(ev.eventStudy)}
+                    </p>
+                    <p className="fine">
+                      Line: average score around each crash. Shaded band: the 5th to 95th percentile of the same
+                      average over 2,000 random sets of days. Dashed: the score's usual level.
+                    </p>
+                  </div>
+                </div>
+              )}
             </>
           )}
+        </section>
+
+        <section className="screen" id="liquidity">
+          <p className="eyebrow reveal">On-chain liquidity</p>
+          <h2 className="title reveal d1">
+            <span>Shape is the warning.</span>
+            <span>
+              Liquidity is the <em>exit.</em>
+            </span>
+          </h2>
+          {sector && <LiquidityView sector={sector} />}
         </section>
 
         <section className="screen" id="sectors">

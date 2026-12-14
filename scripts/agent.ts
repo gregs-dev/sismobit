@@ -14,6 +14,7 @@ import { env, requireCoingeckoKey } from './lib/env.ts';
 import { BASKET_VERSION, METHOD, SECTORS } from './lib/config.ts';
 import { marketsByIds } from './lib/coingecko.ts';
 import { analyze } from './lib/analyze.ts';
+import { attachLiquidity } from './lib/liquidity.ts';
 import { fetchSector } from './fetch.ts';
 import { explorerTx, getBalance, loadKeypair, sendMemo } from './lib/solana.ts';
 import type { RawSector } from './lib/series.ts';
@@ -73,7 +74,12 @@ function bulletin(s: SectorOutput): string {
   const loops = s.live.loops.length
     ? `largest loop persists from ${s.live.loops[0].birth.toFixed(3)} to ${s.live.loops[0].death.toFixed(3)}`
     : 'no loops';
-  return `${s.name}: instability ${score}, ${s.live.state}; ${loops}; basket ${(s.live.basketChange * 100).toFixed(2)}% since the daily close.`;
+  const pull = s.live.drivers
+    .slice(0, 3)
+    .map((d) => `${s.coins[d.coin]?.symbol} ${Math.round(d.share * 100)}%`)
+    .join(', ');
+  const liq = s.liquidity ? `; DEX liquidity $${(s.liquidity.total / 1e6).toFixed(1)}M` : '';
+  return `${s.name}: instability ${score}, ${s.live.state}; ${loops}; pulled by ${pull || 'no one'}; basket ${(s.live.basketChange * 100).toFixed(2)}% since the daily close${liq}.`;
 }
 
 async function cycle(): Promise<void> {
@@ -88,6 +94,11 @@ async function cycle(): Promise<void> {
     }
   }
   if (!sectors.length) throw new Error('No sector could be measured.');
+  try {
+    await attachLiquidity(sectors);
+  } catch (e) {
+    log(`On-chain liquidity unavailable this cycle: ${e instanceof Error ? e.message : e}`);
+  }
 
   const kp = offlineChain ? null : loadKeypair();
   let canSign = false;
@@ -141,6 +152,8 @@ async function cycle(): Promise<void> {
       score: s.live.score,
       state: s.live.state,
       loops: s.live.loops.map((l) => ({ birth: l.birth, death: l.death })),
+      drivers: s.live.drivers.slice(0, 3).map((d) => ({ token: s.coins[d.coin]?.symbol, share: d.share })),
+      dexLiquidityUsd: s.liquidity ? Math.round(s.liquidity.total) : null,
     };
     const dir = `${READINGS}/${s.id}`;
     mkdirSync(dir, { recursive: true });

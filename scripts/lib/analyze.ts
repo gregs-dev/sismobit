@@ -6,6 +6,8 @@ import {
   stateOf,
   type Coin,
   type DayReading,
+  type Driver,
+  type EventStudy,
   type Evaluation,
   type Loop,
   type MarkedDay,
@@ -72,6 +74,84 @@ function judge(
     medianLead: median([...leads.values()]),
     precision: judged.length ? round((judged.length - falseAlarms) / judged.length, 4) : null,
     leads,
+  };
+}
+
+/**
+ * How much each token stretches the strongest loops: for every edge of the
+ * representative cycles, the squared gap between the two days along each
+ * token's axis, weighted by the loop's persistence.
+ */
+function driverShares(vecs: number[][], loops: Loop[], n: number): number[] {
+  const c = new Array<number>(n).fill(0);
+  loops.forEach((l, li) => {
+    const w = (l.death - l.birth) * (li === 0 ? 1 : 0.5);
+    for (const [a, b] of l.edges) {
+      const va = vecs[a];
+      const vb = vecs[b];
+      if (!va || !vb) continue;
+      for (let j = 0; j < n; j++) {
+        const d = va[j] - vb[j];
+        c[j] += w * d * d;
+      }
+    }
+  });
+  const total = c.reduce((x, y) => x + y, 0);
+  return total > 0 ? c.map((x) => x / total) : c;
+}
+
+const PRE = METHOD.horizon;
+const POST = 3;
+
+function eventStudy(score: (number | null)[], crashes: MarkedDay[], firstScored: number): EventStudy | null {
+  const T = score.length;
+  const valid = (i: number) => firstScored >= 0 && i - PRE >= firstScored && i + POST < T;
+  const events = crashes.filter((c) => valid(c.i)).map((c) => c.i);
+  if (!events.length) return null;
+  const offsets = Array.from({ length: PRE + POST + 1 }, (_, k) => k - PRE);
+  const avgPath = (days: number[]) =>
+    offsets.map((o) => {
+      const vals = days.map((d) => score[d + o]).filter((v): v is number => v !== null);
+      return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+    });
+  const preAvg = (path: (number | null)[]) => {
+    const vals = path.slice(0, PRE).filter((v): v is number => v !== null);
+    return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+  };
+
+  const mean = avgPath(events);
+  const preMean = preAvg(mean);
+
+  // Same statistic on random sets of days, to see what luck alone produces.
+  const pool: number[] = [];
+  for (let i = 0; i < T; i++) if (valid(i)) pool.push(i);
+  let seed = 12345;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const DRAWS = 2000;
+  const paths: (number | null)[][] = [];
+  let atLeast = 0;
+  for (let d = 0; d < DRAWS; d++) {
+    const pick = events.map(() => pool[Math.floor(rnd() * pool.length)]);
+    const p = avgPath(pick);
+    paths.push(p);
+    const pm = preAvg(p);
+    if (preMean !== null && pm !== null && pm >= preMean) atLeast++;
+  }
+  const q = (k: number, f: number) => {
+    const vals = paths.map((p) => p[k]).filter((v): v is number => v !== null).sort((a, b) => a - b);
+    return vals.length ? vals[Math.min(vals.length - 1, Math.floor(f * vals.length))] : 0;
+  };
+  const scored = score.filter((v): v is number => v !== null);
+
+  return {
+    offsets,
+    mean: mean.map((v) => (v === null ? null : round(v, 2))),
+    lo: offsets.map((_, k) => round(q(k, 0.05), 2)),
+    hi: offsets.map((_, k) => round(q(k, 0.95), 2)),
+    crashes: events.length,
+    baseline: round(scored.reduce((a, b) => a + b, 0) / Math.max(1, scored.length), 2),
+    preMean: preMean === null ? null : round(preMean, 2),
+    chance: preMean === null ? null : round(atLeast / DRAWS, 3),
   };
 }
 
@@ -199,6 +279,7 @@ export function analyze(raw: RawSector, liveRows: MarketRow[] = []): SectorOutpu
     volatility: strip(volJudge),
     best,
     precursors,
+    eventStudy: eventStudy(score, crashes, firstScored),
   };
 
   // Live reading: today's partial-day move appended as the newest point.
@@ -231,6 +312,19 @@ export function analyze(raw: RawSector, liveRows: MarketRow[] = []): SectorOutpu
     return [round(x * f, 4), round(y * f, 4), round(z * f, 4)];
   });
 
+  const allVec = [...vectors, liveVec];
+  const N = raw.coins.length;
+  const top3 = (shares: number[]): [number, number][] =>
+    shares
+      .map((v, i) => [i, round(v, 3)] as [number, number])
+      .filter(([, v]) => v > 0)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3);
+  const liveShares = driverShares(allVec, toLoops(livePairs, T - W + 1), N);
+  const liveDrivers: Driver[] = liveShares
+    .map((share, coin) => ({ coin, share: round(share, 4) }))
+    .sort((a, b) => b.share - a.share);
+
   const days: DayReading[] = retDates.map((date, k) => ({
     date,
     l1: l1[k] === null ? null : round(l1[k] as number, 8),
@@ -238,6 +332,7 @@ export function analyze(raw: RawSector, liveRows: MarketRow[] = []): SectorOutpu
     volScore: volScore[k],
     index: round(index[k], 5),
     loops: loops[k],
+    drivers: loops[k].length ? top3(driverShares(allVec, loops[k], N)) : [],
   }));
 
   const coins: Coin[] = raw.coins.map((c) => {
@@ -249,6 +344,7 @@ export function analyze(raw: RawSector, liveRows: MarketRow[] = []): SectorOutpu
       image: row?.image ?? c.image,
       price: row?.current_price ?? c.closes[lastClose] ?? null,
       change24h: row?.price_change_percentage_24h ?? null,
+      marketCap: row?.market_cap ?? null,
     };
   });
 
@@ -271,6 +367,8 @@ export function analyze(raw: RawSector, liveRows: MarketRow[] = []): SectorOutpu
       loops: toLoops(livePairs, T - W + 1),
       point: points.length - 1,
       basketChange: round(Math.expm1(mean(liveVec)), 5),
+      drivers: liveDrivers,
     },
+    liquidity: null,
   };
 }

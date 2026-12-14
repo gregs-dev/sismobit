@@ -93,7 +93,8 @@ a {
   align-items: center;
   justify-content: space-between;
   padding: 22px 5vw;
-  mix-blend-mode: normal;
+  background: linear-gradient(var(--bg) 35%, color-mix(in srgb, var(--bg) 0%, transparent));
+  transition: background 0.9s var(--ease);
 }
 
 .brand {
@@ -853,5 +854,113 @@ main {
   }
   html {
     scroll-behavior: auto;
+  }
+}
+
+/* Drivers */
+.drivers {
+  margin-top: 52px;
+  display: grid;
+  border-top: 1px solid var(--line);
+}
+
+.driver {
+  display: grid;
+  grid-template-columns: 44px minmax(160px, 1.2fr) minmax(0, 2fr) 64px 110px 110px;
+  gap: 20px;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.driver-rank,
+.driver-meta {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--mute);
+}
+
+.driver-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.driver-name b {
+  font-weight: 500;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+
+.driver-name span {
+  color: var(--mute);
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.driver-bar {
+  height: 6px;
+  border-radius: 6px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.driver-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background: var(--lime);
+  transition: width 1.2s var(--ease);
+}
+
+.driver-share {
+  font-family: var(--mono);
+  font-size: 20px;
+  letter-spacing: -0.04em;
+  text-align: right;
+}
+
+/* Liquidity */
+.liq-top {
+  margin-top: 48px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 40px;
+  flex-wrap: wrap;
+}
+
+.compare td.num.small {
+  font-size: clamp(16px, 1.4vw, 20px);
+}
+
+.event {
+  margin-top: 56px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 48px;
+  align-items: center;
+}
+
+.refs {
+  margin-top: 28px;
+  font-size: 13px;
+  color: var(--mute);
+  max-width: 46em;
+}
+
+@media (max-width: 900px) {
+  .driver {
+    grid-template-columns: 32px 1fr 60px;
+  }
+  .driver-bar,
+  .driver-meta {
+    display: none;
+  }
+  .event {
+    grid-template-columns: 1fr;
   }
 }

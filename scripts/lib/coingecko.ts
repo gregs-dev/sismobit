@@ -96,6 +96,8 @@ export interface CoinDetail {
   id: string;
   /** Chain the token was issued on; null for a chain's own coin (SOL). */
   asset_platform_id: string | null;
+  /** Contract address per chain, e.g. { solana: '<mint>' }. */
+  platforms?: Record<string, string>;
 }
 
 export function coinDetail(id: string): Promise<CoinDetail> {
@@ -107,4 +109,19 @@ export function coinDetail(id: string): Promise<CoinDetail> {
     developer_data: 'false',
     sparkline: 'false',
   });
+}
+
+export interface OnchainToken {
+  attributes: {
+    address: string;
+    total_reserve_in_usd: string | null;
+    volume_usd?: { h24?: string | null };
+  };
+}
+
+/** GeckoTerminal data for up to 30 Solana mints in one call. */
+export async function onchainTokens(mints: string[]): Promise<OnchainToken[]> {
+  if (!mints.length) return [];
+  const res = await cg<{ data: OnchainToken[] }>(`/onchain/networks/solana/tokens/multi/${mints.join(',')}`);
+  return res.data ?? [];
 }

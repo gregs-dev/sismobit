@@ -21,7 +21,8 @@ export interface SectorConfig {
  * also lists tokens that merely have a bridged copy on Solana (gold, a dollar
  * yield token, Chainlink, an exchange token), which are not the Solana market.
  */
-export const BASKET_VERSION = 3;
+export const BASKET_VERSION = 4;
+// v4 (Dec 14): tokenized stocks (xStocks such as CRCLX) are not crypto assets; left out.
 // v3 (Dec 14): dollar and yield tokens issued on Solana (pstUSDC, ONyc) still
 // slipped in, so anything moving less than 1% a day on average is treated as
 // pegged, and the ecosystem basket leaves out tokens already in the meme basket.

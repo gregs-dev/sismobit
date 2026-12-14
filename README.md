@@ -4,6 +4,8 @@
 
 Price charts show where the market is. SismoBit shows its geometry and tests, in public, a hypothesis from the research literature: that the shape of a market tears before its price falls. Every reading is committed on Solana before the outcome, so the track record, good or bad, cannot be edited.
 
+**Live:** https://sismobit.vercel.app (readings update hourly; the proof section re-checks every signature against Solana in your browser)
+
 Built for the Long Tail hackathon (CoinGecko API x Superteam), AI Agents track. Everything in this repository was built from December 2026 for the hackathon.
 
 ## Who it is for
@@ -16,8 +18,10 @@ Traders and researchers who hold Solana tokens and want an early, checkable warn
 2. **Point cloud.** Each day becomes one point: the vector of the twelve daily log returns. A 40-day window is a cloud of 40 points in twelve dimensions.
 3. **Shape.** SismoBit builds the Vietoris-Rips filtration of each cloud and computes its one-dimensional persistent homology (loops) with an exact column reduction written in TypeScript. The L1 norm of the persistence landscape summarises how many loops appear and how long they live.
 4. **Score.** Today's norm is ranked against the norm's own past (never the future) to give an instability score from 0 to 100. Above the 95th percentile the basket is *tearing* and the agent raises an alert.
-5. **Proof.** Each reading is written to a JSON file, hashed with SHA-256, and the hash is written into a Solana Memo by the agent's wallet. The site downloads the file, hashes it in the browser and compares it with the memo read straight from the chain.
-6. **Alert.** When a basket starts tearing, the agent can send a Telegram message with the on-chain proof.
+5. **Drivers.** For the strongest loops, SismoBit measures how much of their stretch comes from each token (the squared gap between the loop's days along that token's axis, weighted by persistence), so every reading names which tokens are pulling the shape apart.
+6. **Liquidity.** Each cycle the agent reads the basket's on-chain DEX reserve and 24h volume per token from CoinGecko's onchain API, flags the thinnest exit (reserve as a share of market cap) and keeps an hourly history. The reserve is included in the signed reading.
+7. **Proof.** Each reading is written to a JSON file, hashed with SHA-256, and the hash is written into a Solana Memo by the agent's wallet. The site downloads the file, hashes it in the browser and compares it with the memo read straight from the chain.
+8. **Alert.** When a basket starts tearing, the agent can send a Telegram message with the on-chain proof.
 
 The method follows published work on topological early-warning signals in financial and crypto time series (Gidea and Katz, *Topological data analysis of financial time series: landscapes of crashes*, 2018; Gidea et al., *Topological recognition of critical transitions in time series of cryptocurrencies*, 2020).
 
@@ -34,9 +38,11 @@ The site compares the shape signal with a plain volatility baseline (20-day vola
 | Warning horizon | 14 days |
 | Crash | basket 25% (memes) or 15% (ecosystem) below its 14-day high |
 
-Whatever the result is, the site shows it, including misses. When no alert precedes a crash, the site also shows how far the score moved in the two weeks before it.
+Whatever the result is, the site shows it, including misses.
 
-**Changelog of the method.** One rule changed after the first real run, and it was a data error, not tuning: CoinGecko's `solana-ecosystem` category also lists tokens that only have a bridged copy on Solana, and the first basket picked up gold (PAXG), a dollar yield token (USDY), Chainlink and an exchange token. Since basket version 2, a token must be issued on Solana (`asset_platform_id` is `solana`, from `GET /coins/{id}`), or be SOL itself. Version 3 closed two more leaks of the same kind: dollar and yield tokens issued on Solana (pstUSDC, ONyc) are now treated as pegged (average daily move under 1%, or USD in the symbol), and the ecosystem basket leaves out tokens already in the meme basket. No signal parameter was changed.
+**Event study.** Beyond the yes-or-no alerts, the site averages the score over the 14 days before every judged crash and compares that path with 2,000 random sets of days. It reports the gap to the score's usual level and how often luck alone produces a gap as large. When no alert precedes a crash, the site also shows how far the score moved in the two weeks before it.
+
+**Changelog of the method.** One rule changed after the first real run, and it was a data error, not tuning: CoinGecko's `solana-ecosystem` category also lists tokens that only have a bridged copy on Solana, and the first basket picked up gold (PAXG), a dollar yield token (USDY), Chainlink and an exchange token. Since basket version 2, a token must be issued on Solana (`asset_platform_id` is `solana`, from `GET /coins/{id}`), or be SOL itself. Version 3 closed two more leaks of the same kind: dollar and yield tokens issued on Solana (pstUSDC, ONyc) are now treated as pegged (average daily move under 1%, or USD in the symbol), and the ecosystem basket leaves out tokens already in the meme basket. Version 4 leaves out tokenized stocks (xStocks), which entered the category. No signal parameter was changed.
 
 ## Run it
 
@@ -84,7 +90,8 @@ CoinGecko is the only market data source. The product is the data, transformed:
 |---|---|
 | `GET /coins/categories/list` | Checks that each sector's category exists |
 | `GET /coins/markets?category=...` | Builds each basket from the category ranked by market cap, with names and logos |
-| `GET /coins/{id}` | Keeps only tokens issued on Solana (`asset_platform_id`), cached |
+| `GET /coins/{id}` | Keeps only tokens issued on Solana (`asset_platform_id`) and finds each token's mint (`platforms.solana`), cached |
+| `GET /onchain/networks/solana/tokens/multi/{mints}` | Hourly DEX reserve and 24h volume of every basket token (GeckoTerminal data) |
 | `GET /coins/{id}/market_chart?interval=daily` | A year of daily closes per token (two years on paid plans), the raw material of every point cloud |
 | `GET /coins/markets?ids=...` | Live prices every hour, used as the newest point of the cloud and for the live score |
 
@@ -107,7 +114,8 @@ scripts/
   wallet.ts         creates and funds the agent wallet
   test.ts           self-checks
   lib/tda.ts        Vietoris-Rips persistent homology (H1) and landscapes
-  lib/analyze.ts    scores, crashes, backtest, 3D projection
+  lib/analyze.ts    scores, crashes, backtest, event study, drivers, 3D projection
+  lib/liquidity.ts  on-chain DEX liquidity per token
   lib/solana.ts     base58, Memo transactions, JSON-RPC
   lib/coingecko.ts  API client
 shared/types.ts     data contract between agent and site

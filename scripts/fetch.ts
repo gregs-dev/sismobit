@@ -37,7 +37,7 @@ export async function fetchSector(sectorId: string): Promise<RawSector> {
   const candidates = rows.filter(
     (r) =>
       !EXCLUDED_SYMBOLS.has(r.symbol.toLowerCase()) &&
-      !/wrapped|bridged|staked|liquid staking|stake pool|\busd\b|dollar|gold|yield/i.test(r.name),
+      !/wrapped|bridged|staked|liquid staking|stake pool|\busd\b|dollar|gold|yield|xstock|tokenized/i.test(r.name),
   );
 
   const excluded = new Set<string>();

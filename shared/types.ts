@@ -22,6 +22,49 @@ export interface DayReading {
   /** Equal-weight basket level, 1 at the start. */
   index: number;
   loops: Loop[];
+  /** Top tokens pulling this day's loops apart: [coin index, share 0-1]. */
+  drivers: [number, number][];
+}
+
+export interface Driver {
+  /** Index into `coins`. */
+  coin: number;
+  /** Share of the strongest loops' stretch explained by this token, 0 to 1. */
+  share: number;
+}
+
+/** Average score around crashes, against the same average on random days. */
+export interface EventStudy {
+  offsets: number[];
+  mean: (number | null)[];
+  /** 5th and 95th percentile of the same average over random sets of days. */
+  lo: number[];
+  hi: number[];
+  crashes: number;
+  /** Average score over all scored days. */
+  baseline: number;
+  /** Average score in the horizon before crashes. */
+  preMean: number | null;
+  /** Share of random draws whose pre-crash average is at least `preMean`. */
+  chance: number | null;
+}
+
+export interface TokenLiquidity {
+  id: string;
+  /** USD reserve of this token across its Solana DEX pools. */
+  reserve: number | null;
+  volume24h: number | null;
+  /** reserve / market cap. */
+  depth: number | null;
+}
+
+export interface Liquidity {
+  at: string;
+  total: number;
+  volume24h: number;
+  tokens: TokenLiquidity[];
+  /** Basket reserve at each agent reading since tracking began. */
+  history: { at: string; total: number }[];
 }
 
 export interface MarkedDay {
@@ -67,6 +110,7 @@ export interface Evaluation {
   volatility: SignalStats;
   best: Warning | null;
   precursors: Precursor[];
+  eventStudy: EventStudy | null;
 }
 
 export interface Coin {
@@ -76,6 +120,7 @@ export interface Coin {
   image: string;
   price: number | null;
   change24h: number | null;
+  marketCap: number | null;
 }
 
 export interface LiveReading {
@@ -88,6 +133,7 @@ export interface LiveReading {
   point: number;
   /** Basket change since the last daily close. */
   basketChange: number;
+  drivers: Driver[];
 }
 
 export interface SectorOutput {
@@ -104,6 +150,8 @@ export interface SectorOutput {
   alerts: MarkedDay[];
   evaluation: Evaluation;
   live: LiveReading;
+  /** On-chain DEX liquidity of the basket, from CoinGecko's onchain API. */
+  liquidity: Liquidity | null;
 }
 
 export interface SismoData {
