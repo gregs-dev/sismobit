@@ -37,6 +37,23 @@ async function devnet<T>(url: string, method: string, params: unknown[]): Promis
 
 const toBase64 = (b: Uint8Array) => btoa(Array.from(b, (x) => String.fromCharCode(x)).join(''));
 
+/**
+ * Sends a signed transaction to Devnet. A wallet can sign with a blockhash a moment newer than the
+ * public node has seen, which the node answers with "Blockhash not found": wait and retry briefly.
+ */
+async function sendToDevnet(url: string, signed: Uint8Array, trace: string[]): Promise<string> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await devnet<string>(url, 'sendTransaction', [toBase64(signed), { encoding: 'base64', preflightCommitment: 'confirmed' }]);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      trace.push(`send ${attempt}: ${msg.slice(0, 90)}`);
+      if (!/blockhash not found/i.test(msg) || attempt >= 6) throw e;
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  }
+}
+
 /** Waits until Devnet itself reports the transaction, so the page never claims a record that is not there. */
 async function confirmedOnDevnet(url: string, signature: string, seconds = 40): Promise<boolean> {
   for (let i = 0; i < seconds / 2; i++) {
@@ -97,6 +114,7 @@ function signedBytes(res: unknown, message: Uint8Array): Uint8Array {
     const b = asBytes(c);
     if (!b) continue;
     if (b.length === 64) return Uint8Array.from([1, ...b, ...message]);
+    // Phantom may return the whole transaction, sometimes with a fresher blockhash of its own; that is fine.
     if (b.length > 64 && b[0] === 1) return b;
   }
   const shape =
@@ -201,10 +219,7 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
         trace.push(`signTransaction gave ${describe(res)}`);
         const signed = signedBytes(res, message);
         setStatus('Signed. Sending to Solana Devnet...');
-        signature = await devnet<string>(data.agent.rpc, 'sendTransaction', [
-          toBase64(signed),
-          { encoding: 'base64', preflightCommitment: 'confirmed' },
-        ]);
+        signature = await sendToDevnet(data.agent.rpc, signed, trace);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         trace.push(`error: ${msg.slice(0, 120)}`);

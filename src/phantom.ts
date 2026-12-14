@@ -24,7 +24,7 @@ export function walletError(e: unknown): string {
   if (/reject|denied|cancel/i.test(msg) || (e as { code?: number })?.code === 4001)
     return 'Phantom closed the request, so nothing was sent. If it showed an error, check it is on Devnet (Settings, Developer Settings, Testnet Mode) and try again.';
   if (/blockhash/i.test(msg))
-    return 'Your wallet is not on Devnet. In Phantom: Settings, Developer Settings, Testnet Mode, Solana Devnet. Then try again.';
+    return `Solana Devnet did not accept the transaction's blockhash: it expired or came from another network. Try again and approve within a minute; Phantom must be on Solana Devnet. ${(msg.match(/\[.*\]$/) ?? [''])[0]}`.trim();
   if (/insufficient|0x1|debit|no record of a prior credit/i.test(msg))
     return 'Your Devnet wallet needs test SOL. Get some free at faucet.solana.com, then try again.';
   return `Not sent: ${msg}`;
