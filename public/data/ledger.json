@@ -71,22 +71,22 @@
  },
  {
   "sector": "memes",
-  "at": "2026-12-14T13:28:08.461Z",
-  "score": 25.85,
+  "at": "2026-12-14T13:29:48.652Z",
+  "score": 16,
   "state": "quiet",
   "alert": false,
-  "hash": "efb9e5a54a17199717a93e7a86c53c85df09240666527f96791d3caf7a737568",
+  "hash": "61e3d51a528ac586da3c85aa933a91bbaa92cd0b416a670c2e7ceae41cf70381",
   "file": "data/readings/memes/20261214-1330.json",
-  "signature": "d4VbK1nKKaJTcETgrxTnt7NzMKDLijMhYCmtjTq4A9MgzZ6EXq6adwUsbWdbBRaDDb57jxkjQt5WiCe1fD418J3"
+  "signature": "49araTDGwXkxMz1iqkAqA2nFB5iwvTDiQevM6TEg8iQqVpbgDps3CzTPPLDqfgJh8f9qjZv1FUjRCdpmgYEWyvtM"
  },
  {
   "sector": "ecosystem",
-  "at": "2026-12-14T13:29:07.230Z",
+  "at": "2026-12-14T13:30:03.973Z",
   "score": 6.46,
   "state": "quiet",
   "alert": false,
-  "hash": "1a5a01313dc638c54836dae2a5a6467f6af89061bcee402221b01a80f6fc2934",
+  "hash": "d42a8339c2cb524565328906d1ef8f3b8cc5dff23b2d61cffa0a8413abac4753",
   "file": "data/readings/ecosystem/20261214-1330.json",
-  "signature": "4j1tW64YmnCTA8CygpomWAMoE1MA8GAQymMYtuGzeUkvmzpfB7BEzuYDgmtNd6UfCxfVCa5oBv8ejoUZk8x8XAcR"
+  "signature": "5sekULPKPPXtjZfYLq3VDVTppPNUAGv3Nizwwwz2iUfjUkfCQQyDFSUL8TeMmmU1pQYq36KrWzvo9Rpx16BeUZxB"
  }
 ]
