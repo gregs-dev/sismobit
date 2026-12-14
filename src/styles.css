@@ -425,8 +425,7 @@ mark {
   grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
   gap: 5vw;
   align-items: center;
-  padding: 64px 5vw 96px;
-  min-height: calc(100vh - 64px);
+  padding: 36px 5vw 72px;
 }
 
 .dashes {
@@ -2222,4 +2221,8 @@ mark {
   .incident {
     grid-template-columns: 1fr;
   }
+}
+.fc-store {
+  margin-top: 14px;
+  align-self: flex-start;
 }

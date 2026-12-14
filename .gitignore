@@ -6,3 +6,6 @@ data/raw
 *.log
 .preview
 .agent.lock
+video/voice/
+video/assets/
+video/samples/

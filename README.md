@@ -4,7 +4,15 @@
 
 An autonomous agent studies the geometry of Solana token markets, looking for structural changes that may precede major price declines. Every reading is timestamped, hashed, and recorded on Solana Devnet, creating a public and independently verifiable research history.
 
-[Live application](https://sismobit.vercel.app) · [GitHub repository](https://github.com/gregs-dev/sismobit)
+[Live application](https://sismobit.vercel.app) · [GitHub repository](https://github.com/gregs-dev/sismobit) · [Demo video](video/SismoBit-demo.mp4)
+
+![SismoBit live reading: the 40-day point cloud, the shape score and the token network of the Solana meme basket](docs/live-reading.jpg)
+
+- **What it investigates:** structural changes in Solana token markets before large declines.
+- **How it works:** persistent homology, network curvature and a volatility baseline, each ranked against its own past.
+- **What makes it verifiable:** every reading is hashed with SHA-256 and recorded on Solana Devnet, its inputs are published, and anyone can recompute it.
+
+SismoBit does not promise to predict the next crash. It investigates whether the mathematical structure of a market starts to change before a fall, and documents those changes through an autonomous agent and a public, verifiable record on Solana.
 
 Built for the **Long Tail Hackathon — CoinGecko API × Superteam**, AI Agents track.
 
@@ -14,18 +22,18 @@ Built for the **Long Tail Hackathon — CoinGecko API × Superteam**, AI Agents 
 
 - [Overview](#overview)
 - [Why SismoBit](#why-sismobit)
-- [How It Works](#how-it-works)
+- [Architecture](#architecture)
+- [What Kind of Agent It Is](#what-kind-of-agent-it-is)
 - [Market Baskets](#market-baskets)
+- [Data Processing](#data-processing)
 - [The Mathematics](#the-mathematics)
-  - [Persistent Homology](#1-persistent-homology--market-shape)
-  - [Token Network](#2-token-network--forman-ricci-curvature)
-  - [Token Contributions](#3-token-contributions)
-  - [Volatility Baseline](#4-volatility-baseline)
 - [Historical Comparison](#historical-comparison)
 - [Backtest and Results](#backtest-and-results)
 - [Autonomous Agent](#autonomous-agent)
 - [Solana Verification](#solana-verification)
 - [Interactive Features](#interactive-features)
+- [Reproducible Research](#reproducible-research)
+- [Verifiable Evidence](#verifiable-evidence)
 - [CoinGecko Integration](#coingecko-integration)
 - [Technology Stack](#technology-stack)
 - [Project Structure](#project-structure)
@@ -34,6 +42,7 @@ Built for the **Long Tail Hackathon — CoinGecko API × Superteam**, AI Agents 
 - [Hosting and Deployment](#hosting-and-deployment)
 - [Validation and Tests](#validation-and-tests)
 - [Known Limitations](#known-limitations)
+- [Glossary](#glossary)
 - [Research References](#research-references)
 - [License](#license)
 
@@ -62,6 +71,20 @@ SismoBit brings this approach to Solana token markets through an autonomous agen
 
 SismoBit is a research tool, not a proven crash-prediction system. Its misses, false alarms, and limitations are part of the public record.
 
+### How to Use It
+
+Read SismoBit as a complementary view of market structure: whether a basket is moving as one block, going in circles, or reorganizing. It is not a trading signal. A high score says the market looks unusual compared with its own past; it does not say a crash is coming, and it should never be used on its own to buy or sell. Researchers can use the published readings, inputs and backtest to test the same questions on their own terms.
+
+### Research Questions
+
+- **H1:** Does topological instability (the shape score) rise before qualifying declines?
+- **H2:** Does coupling between tokens (the network score) change before qualifying declines?
+- **H3:** Do the topological measures add information beyond conventional volatility?
+
+Each question is tested on the same crashes, with parameters fixed before the first run on real data. With two or three evaluable crashes per basket, the answers so far are exploratory (see [Backtest and Results](#backtest-and-results)).
+
+---
+
 ## Why SismoBit
 
 A market can change structurally before a large price movement becomes obvious.
@@ -80,56 +103,52 @@ Its approach combines three perspectives:
 
 The objective is not to assume that unusual geometry means a crash is coming. It is to test whether topological measurements provide useful information about market instability.
 
-## How It Works
+---
 
-Every hour, the autonomous agent executes the same pipeline for both baskets.
+## Architecture
 
-```text
-CoinGecko API
-     |
-     v
-Build token baskets
-     |
-     v
-Collect prices and DEX liquidity
-     |
-     v
-Create 40-day return windows
-     |
-     v
-Measure market geometry
-     |
-     +------ Persistent Homology
-     |
-     +------ Token Network
-     |
-     +------ Volatility
-     |
-     v
-Calculate historical percentiles
-     |
-     v
-Detect alerts and evaluate forecasts
-     |
-     v
-Generate reading JSON
-     |
-     v
-Calculate SHA-256
-     |
-     v
-Sign and record on Solana Devnet
-     |
-     v
-Publish data to GitHub
-     |
-     v
-Vercel updates the application
+```mermaid
+flowchart LR
+  CG[CoinGecko API<br/>prices, categories,<br/>on-chain pools] --> AG[Autonomous agent<br/>hourly cycle]
+  AG --> DP[Market data processing<br/>daily closes, log returns]
+  DP --> TA[Analysis engine<br/>persistent homology,<br/>Forman-Ricci curvature,<br/>volatility]
+  TA --> HS[Historical scoring<br/>percentiles, alerts,<br/>backtest]
+  HS --> RJ[Reading JSON<br/>+ published inputs]
+  RJ --> SH[SHA-256]
+  SH --> SOL[Solana Devnet<br/>Memo transaction]
+  RJ --> GH[GitHub<br/>public/data]
+  GH --> VC[Vercel<br/>web app]
+  VC --> BR[Visitor's browser]
+  SOL --> BR
+  BR -. recomputes SHA-256<br/>and compares .-> SOL
 ```
 
-The website refreshes its displayed data automatically every minute.
+Every hour the agent runs the same cycle for both baskets: it collects CoinGecko data, builds the 40-day return windows, measures their geometry, ranks each measure against its own past, writes a reading file, hashes it, records the hash on Solana Devnet and pushes the data to GitHub, which redeploys the site on Vercel. The visitor's browser then downloads each reading, hashes it locally and compares it with the memo on Solana, without trusting the site.
 
-The agent refreshes the daily price history every 20 hours. The basket composition stays fixed until the selection rules change version.
+| Component | Responsibility | Code |
+|---|---|---|
+| **Data layer** | Collects prices, categories and pool liquidity from CoinGecko; builds daily closes on a common calendar; publishes the inputs of every reading | `scripts/fetch.ts`, `scripts/lib/coingecko.ts`, `scripts/lib/series.ts`, `scripts/lib/liquidity.ts` |
+| **Analysis engine** | Vietoris-Rips persistent homology, persistence landscapes, correlation networks, Forman-Ricci curvature, percentiles, alerts, crashes, backtest, event study | `shared/tda.ts`, `shared/network.ts`, `scripts/lib/analyze.ts` |
+| **Autonomous agent** | Runs the hourly cycle unattended, keeps one instance alive, signs readings, judges visitor forecasts, publishes data, sends alerts | `scripts/agent.ts`, `scripts/lib/forecasts.ts`, `scripts/lib/solana.ts` |
+| **Verification layer** | SHA-256 of every reading, Solana Memo transactions built without an SDK, in-browser verification of the whole ledger, reproduction script | `shared/wire.ts`, `src/Proof.tsx`, `src/ProofLab.tsx`, `scripts/reproduce.ts` |
+
+---
+
+## What Kind of Agent It Is
+
+SismoBit is an autonomous agent in the operational sense: it runs on its own every hour, decides what to do from the data it sees, acts on a public blockchain and keeps a record of its own work. It is **not** a language model and uses **no machine learning**. Every decision follows rules and mathematics fixed in advance and published in this repository, which is what makes its record auditable.
+
+| Decision the agent takes on its own | Based on |
+|---|---|
+| Which tokens enter each basket | CoinGecko category ranking and the selection rules (issued on Solana, no pegged, wrapped, staked or tokenized assets, no broken price series) |
+| Whether to rebuild a basket or only refresh its prices | The rules version and the age of the stored history |
+| Whether a basket is Quiet, Tense or Tearing, and whether to raise an alert | The shape score against the 95th percentile and the 7-day cooldown |
+| Whether a past alert was right or a false alarm | Crashes found in the following 14 days |
+| How to judge each visitor forecast | The basket's CoinGecko closes over the next seven days |
+| Whether it can sign, and what to publish | Wallet balance, the reading hash, the Git state |
+| Whether to stop | Another agent instance holding the lock |
+
+Automation is the hourly schedule; analysis is the mathematics; autonomy is that the agent chooses, signs and publishes without a person in the loop. There is no learned model to tune, so a reading can be recomputed exactly from its inputs (see [Reproducible Research](#reproducible-research)). A model was deliberately not added only to fit the "AI" label.
 
 ---
 
@@ -172,6 +191,22 @@ The composition is chosen once per version of these rules and then kept fixed: e
 A fresh clone has no stored basket, so its first run picks the tokens from the category ranking of that day, which may differ from the published one. The published composition is in `public/data/sismobit.json`.
 
 The current selection rules are version 5. Their evolution is documented in the [method changelog](#method-changelog).
+
+---
+
+## Data Processing
+
+| Step | Rule |
+|---|---|
+| Time zone | All dates are UTC |
+| Daily close | CoinGecko's daily point stamped 00:00 UTC is the close of the previous UTC day; the current, unfinished day is dropped |
+| Invalid prices | Zero or negative prices are discarded |
+| Missing days | No filling. Only the days on which every basket token has a close are kept (common calendar) |
+| Returns | Daily log returns, ln(close_t / close_t-1), one 12-dimensional vector per day |
+| Outliers | Not clipped or winsorized: a crash day enters the analysis as it happened. Outliers are compressed only in the 3D picture on the site |
+| Live point | Current price against the last daily close, appended as the newest point of the live reading |
+| Basket level | Equal-weight index: the cumulative product of the mean daily return |
+| History | 365 days on the CoinGecko Demo plan, 730 on paid plans |
 
 ---
 
@@ -292,6 +327,22 @@ This provides a baseline for evaluating whether topological measurements add inf
 
 If shape instability does not provide additional information compared with volatility, the topological signal has not demonstrated an advantage.
 
+### Implementation Parameters
+
+| Parameter | Value |
+|---|---|
+| Homology dimension | H1 (loops) |
+| Filtration | Vietoris-Rips, full complex up to triangles, exact boundary-matrix reduction over Z2 |
+| Distance | Euclidean distance between daily return vectors, no rescaling |
+| Window | 40 daily points (41 in the live reading, with the live point) |
+| Insignificant loops | Only pairs with zero persistence are dropped; no persistence threshold |
+| Persistence landscape | L1 norm summed over all levels: the sum of (d - b)^2 / 4 over all H1 pairs |
+| Stored cycles | The two most persistent loops per day, each with up to 80 edges |
+| Token contributions | Squared gap along each token's axis over the edges of the stored cycles, weighted by persistence (1 for the strongest loop, 0.5 for the second), divided by the total so shares sum to 1 |
+| Network links | Pearson correlation of daily log returns over the window, 0.5 or more |
+| Curvature | Unweighted Forman-Ricci, 4 - deg(u) - deg(v), averaged over edges; no links counts as zero coupling |
+| Percentiles | Share of past values at or below today's, over all earlier days, after 60 values |
+
 ---
 
 ## Historical Comparison
@@ -332,6 +383,8 @@ Each reading uses its own 40-day window. Consequently:
 The comparison describes the representative cycles reported by the algorithm, not the exact identity of topological features.
 
 ### Example: October 31 vs. November 14, 2026
+
+![The comparison of October 31 and November 14 in the replay](docs/compare-dates.jpg)
 
 For the Solana Meme Tokens basket:
 
@@ -396,6 +449,16 @@ The following results reflect the basket composition fixed on December 14, 2026 
 | Random samples with equal or higher mean | 47% | 44% | 39% | 12% |
 
 The volatility baseline produced no alerts in either basket.
+
+| Metric (definition) | Memes: Shape | Memes: Network | Ecosystem: Shape | Ecosystem: Network |
+|---|---:|---:|---:|---:|
+| Recall (crashes warned / evaluated crashes) | 0 of 2 | 0 of 2 | 2 of 3 | 0 of 3 |
+| Missed crashes | 2 | 2 | 1 | 3 |
+| Precision (judged alerts followed by a crash within 14 days) | 0% | 0% | 50% | not judged yet |
+| False-alarm share (1 - precision) | 100% | 100% | 50% | not judged yet |
+| Median lead time | none | none | 7 days | none |
+
+Alerts younger than 14 days are not judged yet. **No confidence intervals are reported:** with two or three crashes per basket, any interval on recall or precision would span almost the whole range from 0 to 100% and say nothing. All figures are exploratory and not statistical evidence of predictive ability.
 
 ### What the Results Show
 
@@ -586,9 +649,9 @@ Rules:
 - The starting point is the previous day's close.
 - The outcome is evaluated after seven subsequent daily closes.
 - Forecasts use CoinGecko closing prices.
-- The agent's corresponding answer is Yes when the shape score reaches 70 or higher.
+- SismoBit's own answer to the same question, for the same day, follows a rule fixed before launch: **yes when the shape score is 70 or more**, no otherwise.
 
-The visitor scoreboard compares participants with SismoBit over the same evaluated days.
+Both answers are judged by the same outcome: whether the basket's CoinGecko closes fell by the threshold within the same seven days. The comparison is therefore like for like in what is being predicted. What differs is how the answer is produced: a visitor uses judgment, SismoBit applies a fixed rule that turns an instability level into a yes or no. That rule is not a calibrated price forecast, and the scoreboard should be read as a test of whether the instability level, used naively, answers the question better than people do.
 
 All forecast transactions use Devnet test SOL, not real funds.
 
@@ -604,6 +667,8 @@ The opening shows the current state of both baskets: the 40-day point cloud, the
 
 ### 2. The reading
 
+![One year of shape score, network coupling and volatility, with crash periods and alerts](docs/historical-analysis.jpg)
+
 A one-year chart of shape score, network coupling and volatility, with crash periods, alert events and the 95th-percentile line. Hovering a day shows the three measurements.
 
 ### 3. Replay and compare two dates
@@ -611,6 +676,8 @@ A one-year chart of shape score, network coupling and volatility, with crash per
 Visitors move through the year and watch the point cloud and the token network change, with the score, the basket level and the tokens pulling the shape on each day. The timeline marks alerts and crashes, and "Play the year" animates it.
 
 "Pin this day" fixes a date; dragging to another opens the comparison described in [Historical Comparison](#historical-comparison).
+
+![Pinning October 31 and dragging to November 14: the cloud and the token network change, and the comparison panel lists the loops and links that formed or broke](docs/network-replay.gif)
 
 ### 4. Inside today's reading
 
@@ -621,6 +688,8 @@ Visitors move through the year and watch the point cloud and the token network c
 
 A real decline told in three chapters, chosen automatically as the crash with the largest score rise before it: two weeks before, the build-up, the fall. For the meme basket it is November 14, 2026, when the score climbed from 3 to 68 without reaching the alert line. The headline adapts to the data ("The alarm didn't." or "The alarm rang."), and "Replay these weeks" plays exactly those days in the replay.
 
+![The November 14 decline told in three chapters, with the alert line at 95](docs/crash-case.jpg)
+
 ### 6. Backtest
 
 Shape, network and volatility compared on the same crashes, the best case or the closest miss in one sentence, two event-study charts against 2,000 random draws, and the fixed parameters in full.
@@ -629,15 +698,59 @@ Shape, network and volatility compared on the same crashes, the best case or the
 
 A hands-on persistent homology laboratory. Visitors can create points representing daily observations, pick Calm, Swinging, Panic or Real basket, grow the bubbles, watch loops appear and die, and read the persistence barcode. It uses the same TypeScript topology code as the agent.
 
+![The homology lab: bubbles grow around each day until a loop forms and dies](docs/homology-lab.gif)
+
 ### 8. Proof: change one digit
 
 - **What the agent just did:** the last cycle in five steps (read prices, read pools, measure, sign, check forecasts), each with the CoinGecko endpoint or method it used, links to the signed transactions, and a strip of the last 24 hours.
 - **Proof lab:** the exact signed reading, editable. Changing one character changes the SHA-256, the browser compares it with the Memo on Solana, and the transaction is broken down byte by byte.
 - **Ledger audit:** the browser checks every record in the ledger against the chain and reports verified records, known incidents and unexplained mismatches separately (see [Historical Record Integrity](#historical-record-integrity)).
 
+![Changing one digit of the signed reading: the SHA-256 changes and the browser reports that it no longer matches the chain](docs/proof-change-one-digit.gif)
+
+![The whole ledger checked in the browser: verified records, documented incidents and unexplained mismatches reported separately](docs/ledger-audit.jpg)
+
 ### 9. Sign your call
 
 Visitors submit their own forecasts with Phantom on Devnet. The page shows recent forecasts and the scoreboard of visitors against SismoBit.
+
+---
+
+## Reproducible Research
+
+Every reading published from December 14, 2026 onward can be recomputed exactly by anyone, offline:
+
+1. **Basket composition:** the reading lists its tokens (`basket`) and the rules version (`basketVersion`).
+2. **Input data:** the reading names the daily closes it was computed from (`inputs.file`, under `public/data/inputs/`) and their SHA-256 (`inputs.sha256`). The agent publishes a new inputs file every time it refreshes a basket's history.
+3. **Live prices:** the price of each token at the time of the reading is inside the reading itself.
+4. **Recompute:** `npm run reproduce -- public/data/readings/<basket>/<file>.json` checks the inputs hash, runs the same analysis code, and compares the L1 norm, shape score, state, curvature, network score and link count with the published values.
+5. **Verify the record:** the script hashes the reading, matches it with the ledger and prints the Solana Explorer link of its Memo transaction, whose memo must end with the same SHA-256.
+
+```text
+OK   inputs file matches the hash inside the reading
+OK   shape L1 norm  (0.00006074 vs 0.00006074)
+OK   shape score  (13.85 vs 13.85)
+OK   state  (quiet)
+OK   network curvature  (-16 vs -16)
+OK   network score  (99.08 vs 99.08)
+OK   network links  (55)
+```
+
+The fixed parameters live in `scripts/lib/config.ts`, the rules versions in the [method changelog](#method-changelog), and every change to the code is in the Git history. Readings signed before inputs were published (December 14, 2026, before the agent update) can be verified on chain but not recomputed.
+
+---
+
+## Verifiable Evidence
+
+| Claim | Where to check it |
+|---|---|
+| Readings are signed on Solana | Agent wallet [Hf4qtAGJ...Fw2Q3](https://explorer.solana.com/address/Hf4qtAGJkKaEviM5Yimxo5mu2o5QN83GAeXVLF1sw2Q3?cluster=devnet); example memo [44EMMbcs...WoC](https://explorer.solana.com/tx/44EMMbcsTyvnu5uHFxq7BQkepPu5gSa8H9ivQoBgHrDFvxNKYAcPGE2THWSVudMai4nq5maUnncRLLD1BfmBYWoC?cluster=devnet) for [this reading](public/data/readings/memes/20261214-173958.json) (SHA-256 `76f97f6e...198b`) |
+| Every reading file and its hash | [`public/data/readings/`](public/data/readings) and [`public/data/ledger.json`](public/data/ledger.json) |
+| The data behind each reading | [`public/data/inputs/`](public/data/inputs) |
+| Backtest rules hold (no look-ahead, cooldowns, crash dating) | [`scripts/test.ts`](scripts/test.ts), run with `npm test` |
+| Parameters were not tuned | [`scripts/lib/config.ts`](scripts/lib/config.ts) and the [method changelog](#method-changelog) |
+| Integrity incidents are disclosed | [`public/data/incidents.json`](public/data/incidents.json) and [Historical Record Integrity](#historical-record-integrity) |
+| The site's numbers come from the agent | [`public/data/sismobit.json`](public/data/sismobit.json) |
 
 ---
 
@@ -710,6 +823,7 @@ sismobit/
 │   ├── fetch.ts          builds the baskets from CoinGecko categories
 │   ├── wallet.ts         creates the agent wallet and asks the faucet for SOL
 │   ├── fund.ts           sends Devnet SOL from the agent wallet to another wallet
+│   ├── reproduce.ts      recomputes a published reading from its published inputs
 │   ├── test.ts           automated checks
 │   └── lib/
 │       ├── analyze.ts    scores, crashes, backtest, event study, drivers, network
@@ -728,10 +842,13 @@ sismobit/
 │   ├── types.ts          data contracts
 │   └── wire.ts           Base58 and transaction encoding
 ├── src/                  React application
+├── docs/                 screenshots and GIFs of the real application
+├── video/                demo video and the scripts that recorded its narration
 ├── public/data/
 │   ├── sismobit.json     latest analysis of both baskets
 │   ├── ledger.json       last 300 signed readings
 │   ├── readings/         one JSON file per signed reading
+│   ├── inputs/           daily closes behind each reading, one file per refresh
 │   ├── liquidity.json    basket reserve over time
 │   ├── forecasts.json    visitor forecasts and scoreboard
 │   └── incidents.json    documented integrity incidents
@@ -753,6 +870,7 @@ sismobit/
 | `scripts/lib/config.ts` | Baskets, selection-rule version and fixed parameters |
 | `scripts/lib/series.ts` | Returns, percentiles and the price-quality check |
 | `scripts/test.ts` | Automated tests |
+| `scripts/reproduce.ts` | Recomputes a published reading from its published inputs |
 | `scripts/lib/analyze.ts` | Scores, crashes, backtest, event study, drivers, and projections |
 | `scripts/lib/liquidity.ts` | On-chain DEX liquidity measurements |
 | `scripts/lib/forecasts.ts` | Visitor forecasts and scoreboard |
@@ -781,9 +899,13 @@ A free CoinGecko Demo key is sufficient for the standard setup.
 
 ```bash
 git clone https://github.com/gregs-dev/sismobit.git
+```
 
+```bash
 cd sismobit
+```
 
+```bash
 npm install
 ```
 
@@ -808,6 +930,12 @@ npm test
 ```
 
 The test suite checks mathematical calculations, transaction encoding, network behavior, forecast evaluation, and backtest rules.
+
+### Reproduce a Published Reading
+
+```bash
+npm run reproduce -- public/data/readings/<basket>/<file>.json
+```
 
 ### Create the Agent Wallet
 
@@ -1055,13 +1183,28 @@ It does not provide investment recommendations, guarantee early warnings, or cla
 
 ---
 
+## Glossary
+
+- **Topology:** the study of shape that survives stretching, such as how many separate pieces or loops a set of points forms.
+- **Point cloud:** here, 40 days, each day a point whose coordinates are the 12 tokens' daily returns.
+- **Filtration:** growing a ball around every point and watching connections, loops and filled regions appear as the radius increases.
+- **Persistence:** how long a loop survives in the filtration, from the radius where it forms (birth) to where it is filled (death).
+- **Persistence landscape:** a function built from all loops' lifetimes; its L1 norm is the single number behind the shape score.
+- **Curvature (Forman-Ricci):** a number per network link that becomes more negative when both ends have many other links.
+- **Coupling:** minus the average curvature: how much the tokens move as one block.
+- **Percentile score:** where today's value sits among its own past values, from 0 to 100.
+
+---
+
 ## Research References
 
 The project's methodology draws on published research in topological data analysis and network curvature.
 
-- Gidea, M. and Katz, Y. (2018). *Topological data analysis of financial time series: Landscapes of crashes.*
-- Gidea, M. et al. (2020). *Topological recognition of critical transitions in time series of cryptocurrencies.*
-- Sandhu, R., Georgiou, T. and Tannenbaum, A. (2016). *Ricci curvature: An economic indicator for market fragility and systemic risk.* Science Advances.
+- Gidea, M. and Katz, Y. (2018). *Topological data analysis of financial time series: Landscapes of crashes.* Physica A, 491, 820-834. [doi:10.1016/j.physa.2017.09.028](https://doi.org/10.1016/j.physa.2017.09.028)
+- Gidea, M., Goldsmith, D., Katz, Y., Roldan, P. and Shmalo, Y. (2020). *Topological recognition of critical transitions in time series of cryptocurrencies.* Physica A, 548, 123843. [doi:10.1016/j.physa.2019.123843](https://doi.org/10.1016/j.physa.2019.123843)
+- Sandhu, R. S., Georgiou, T. T. and Tannenbaum, A. R. (2016). *Ricci curvature: An economic indicator for market fragility and systemic risk.* Science Advances, 2(5), e1501495. [doi:10.1126/sciadv.1501495](https://doi.org/10.1126/sciadv.1501495)
+
+Sandhu et al. use Ollivier-Ricci curvature on weighted networks; SismoBit uses the simpler, unweighted Forman-Ricci curvature.
 
 These works provide the academic context for investigating topological structures and network relationships as potential indicators of financial instability.
 

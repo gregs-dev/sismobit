@@ -88,11 +88,37 @@ function bulletin(s: SectorOutput): string {
   return `${s.name}: instability ${score}, ${s.live.state}; ${loops}; pulled by ${pull || 'no one'}; basket ${(s.live.basketChange * 100).toFixed(2)}% since the daily close${liq}.`;
 }
 
+/**
+ * Publishes the daily closes a reading was computed from, once per refresh,
+ * so anyone can recompute the reading (npm run reproduce). Returns the file
+ * and its SHA-256, which go into the signed reading.
+ */
+function publishInputs(raw: RawSector): { file: string; sha256: string } {
+  const dir = `public/data/inputs/${raw.sectorId}`;
+  const name = `${raw.fetchedAt.slice(0, 19).replace(/[-:]/g, '').replace('T', '-')}.json`;
+  const path = `${dir}/${name}`;
+  if (!existsSync(path)) {
+    mkdirSync(dir, { recursive: true });
+    const body = {
+      sectorId: raw.sectorId,
+      basketVersion: raw.basketVersion,
+      fetchedAt: raw.fetchedAt,
+      coins: raw.coins.map((c) => ({ id: c.id, symbol: c.symbol, name: c.name, image: c.image, closes: c.closes })),
+    };
+    writeFileSync(path, JSON.stringify(body));
+  }
+  const sha256 = createHash('sha256').update(readFileSync(path)).digest('hex');
+  return { file: path.replace(/^public\//, ''), sha256 };
+}
+
+const inputsBySector = new Map<string, { file: string; sha256: string }>();
+
 async function cycle(): Promise<void> {
   const sectors: SectorOutput[] = [];
   for (const cfg of SECTORS) {
     try {
       const raw = await loadRaw(cfg.id);
+      inputsBySector.set(cfg.id, publishInputs(raw));
       const live = await marketsByIds(raw.coins.map((c) => c.id));
       sectors.push(analyze(raw, live));
     } catch (e) {
@@ -163,6 +189,8 @@ async function cycle(): Promise<void> {
       drivers: s.live.drivers.slice(0, 3).map((d) => ({ token: s.coins[d.coin]?.symbol, share: d.share })),
       dexLiquidityUsd: s.liquidity ? Math.round(s.liquidity.total) : null,
       network: { curvature: s.live.curvature, score: s.live.netScore, links: s.live.links.length },
+      basketVersion: BASKET_VERSION,
+      inputs: inputsBySector.get(s.id) ?? null,
     };
     const dir = `${READINGS}/${s.id}`;
     mkdirSync(dir, { recursive: true });

@@ -42,6 +42,7 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
   const [status, setStatus] = useState('');
   const [sig, setSig] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [store, setStore] = useState<{ href: string; label: string } | null>(null);
 
   useEffect(() => {
     loadForecasts().then(setFc);
@@ -63,9 +64,28 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
       return;
     }
     if (!provider) {
-      setStatus('Phantom was not found in this browser. Install it from phantom.com to sign a forecast.');
+      const ua = navigator.userAgent;
+      const ios = /iPhone|iPad|iPod/i.test(ua);
+      const android = /Android/i.test(ua);
+      setStore(
+        ios
+          ? { href: 'https://apps.apple.com/app/phantom-crypto-wallet/id1598432977', label: 'Get Phantom on the App Store' }
+          : android
+            ? { href: 'https://play.google.com/store/apps/details?id=app.phantom', label: 'Get Phantom on Google Play' }
+            : { href: 'https://phantom.com/download', label: 'Get Phantom for your browser' },
+      );
+      if (ios || android) {
+        // Open this page inside Phantom's in-app browser, where the wallet is available.
+        const page = encodeURIComponent(`${location.origin}${location.pathname}#forecast`);
+        const ref = encodeURIComponent(location.origin);
+        setStatus('Opening this page in the Phantom app. If it does not open, install Phantom first, then tap your answer again.');
+        window.location.href = `https://phantom.app/ul/browse/${page}?ref=${ref}`;
+      } else {
+        setStatus('Phantom was not found in this browser. Install the extension, reload this page and sign again.');
+      }
       return;
     }
+    setStore(null);
     setBusy(true);
     try {
       setStatus('Connecting to your wallet...');
@@ -127,9 +147,15 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
             Your forecast on Solana Explorer
           </a>
         )}
+        {store && (
+          <a className="btn lime fc-store" href={store.href} target="_blank" rel="noreferrer">
+            {store.label}
+          </a>
+        )}
         <p className="fine">
-          SismoBit reads {fmtScore(score)} right now, so its own answer is{' '}
-          <b>{sismoCall === null ? 'not ready' : sismoCall === 'yes' ? 'yes' : 'no'}</b> (yes from {tense} up). Your
+          SismoBit answers with a rule fixed before launch: yes when the shape score is {tense} or more. It reads{' '}
+          {fmtScore(score)} right now, so its answer is <b>{sismoCall === null ? 'not ready' : sismoCall}</b>. Both answers
+          are judged on the same CoinGecko closes. This is an instability rule, not a calibrated price forecast. Your
           answer is a Memo signed by your wallet on Solana Devnet with test SOL; it costs nothing real. One forecast
           per wallet, per basket, per day.
         </p>

@@ -18,7 +18,8 @@
     "agent": "node scripts/agent.ts",
     "agent:once": "node scripts/agent.ts --once",
     "test": "node scripts/test.ts",
-    "fund": "node scripts/fund.ts"
+    "fund": "node scripts/fund.ts",
+    "reproduce": "node scripts/reproduce.ts"
   },
   "dependencies": {
     "react": "^19.1.0",
