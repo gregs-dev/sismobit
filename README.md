@@ -2,7 +2,7 @@
 
 **A seismograph for the Solana market.**
 
-An autonomous agent studies the geometry of Solana token markets, looking for structural changes that may precede major price declines. Every reading is timestamped, hashed, and recorded on Solana Devnet, creating a public and independently verifiable research history.
+An autonomous agent studies the geometry of Solana token markets, looking for structural changes that may precede major price declines. Every reading is timestamped and hashed, and the agent signs it on Solana Devnet. The few readings that could not be signed, and the historical integrity incidents, stay disclosed in the public ledger, so the research history can be verified independently, gaps included.
 
 [Live application](https://sismobit.vercel.app) · [GitHub repository](https://github.com/gregs-dev/sismobit) · [Demo video](video/SismoBit-demo.mp4)
 
@@ -10,7 +10,7 @@ An autonomous agent studies the geometry of Solana token markets, looking for st
 
 - **What it investigates:** structural changes in Solana token markets before large declines.
 - **How it works:** persistent homology, network curvature and a volatility baseline, each ranked against its own past.
-- **What makes it verifiable:** every reading is hashed with SHA-256 and recorded on Solana Devnet, its inputs are published, and anyone can recompute it.
+- **What makes it verifiable:** every reading is hashed with SHA-256 and its inputs are published, so anyone can recompute it; signed readings carry that hash in a Solana Devnet memo, and unsigned ones are marked as such.
 
 SismoBit does not promise to predict the next crash. It investigates whether the mathematical structure of a market starts to change before a fall, and documents those changes through an autonomous agent and a public, verifiable record on Solana.
 
@@ -20,11 +20,13 @@ Built for the **Long Tail Hackathon — CoinGecko API × Superteam**, AI Agents 
 
 | | |
 |---|---|
-| **What it does** | An autonomous agent reads two baskets of 12 Solana tokens every hour, scores how unusual their market structure is, and signs every reading on Solana Devnet. |
+| **What it does** | An autonomous agent reads two baskets of 12 Solana tokens every hour, scores how unusual their market structure is, and signs each reading on Solana Devnet. It runs unattended on GitHub Actions. |
+| **Why it is an agent** | A closed loop with no person in it: it **perceives** the market (CoinGecko prices, histories, DEX pools), **analyzes** it (persistent homology, network curvature), **decides** (basket membership, Quiet, Tense or Tearing, whether to alert, which witnesses count), **acts** (signs on Solana, publishes, alerts) and **verifies** its own past calls against what happened. It uses rules and mathematics fixed in advance, not a language model or machine learning; see [What Kind of Agent It Is](#what-kind-of-agent-it-is). |
 | **Who it is for** | Traders and researchers who want a second, structural reading of market risk next to price charts. It is a complementary lens, not a buy or sell trigger. |
 | **CoinGecko** | The only market data source: basket selection, daily history, live prices, DEX reserves and volume. See [How CoinGecko API Is Used](#how-coingecko-api-is-used). |
-| **Solana** | Every reading's SHA-256 goes into a Memo signed by the agent wallet; the browser checks the whole ledger against the chain; visitors check a reading themselves and sign as witnesses with Phantom. See [How Solana Is Used](#how-solana-is-used). |
-| **Results so far** | Ecosystem basket: 2 of 3 crashes warned, median 7 days ahead, 3 false alarms out of 6 alerts. Meme basket: 0 of 2 warned, 5 false alarms. Every miss stays on the record. See [Backtest and Results](#backtest-and-results). |
+| **Solana** | The chain does one concrete job: it makes the agent's record tamper-evident. The agent hashes each reading and signs the hash into a Solana Memo; the website downloads every reading file, hashes it in the browser and compares it with the memo on chain; visitors can check a reading themselves and sign as witnesses with Phantom. The analysis itself runs off-chain. See [How Solana Is Used](#how-solana-is-used). |
+| **Record so far** | On December 15, 2026, 14:58 UTC, the in-browser audit of the ledger found 86 of 97 readings verified against Solana, 8 not signed (the 4 first records, before the agent signed anything, and the 23:02 and 00:48 UTC cycles, refused by a rate-limited RPC) and 3 known incidents, each explained on the site and in [Historical Record Integrity](#historical-record-integrity). No unexplained mismatch. |
+| **Results so far** | Three ecosystem crashes and two meme crashes could be judged, too few for statistics. Two of the three ecosystem declines were preceded by a shape alert, but one alert came during a month-long tense period and the other only one day before the fall; three more alerts were false alarms. No meme crash was preceded by an alert, and its five alerts were all false alarms. Every miss stays on the record. See [Backtest and Results](#backtest-and-results). |
 | **Check it yourself** | `npm run reproduce -- public/data/readings/memes/20261214-191330.json` recomputes a published reading from its published inputs and prints its Solana memo to compare. Works for every reading signed since inputs were published (Dec 14, 2026, 19:13 UTC). |
 
 **Run it:**
@@ -158,6 +160,16 @@ Every hour the agent runs the same cycle for both baskets: it collects CoinGecko
 ## What Kind of Agent It Is
 
 SismoBit is an autonomous agent in the operational sense: it runs on its own every hour, decides what to do from the data it sees, acts on a public blockchain and keeps a record of its own work. It is **not** a language model and uses **no machine learning**. Every decision follows rules and mathematics fixed in advance and published in this repository, which is what makes its record auditable.
+
+Its intelligence is in how it reads its environment, not in a conversational interface. Each hourly cycle closes the same loop:
+
+| Step | What the agent does |
+|---|---|
+| **Perceive** | Reads live prices, a year of daily closes and Solana DEX pool data from CoinGecko; reads its own wallet balance, its ledger and visitors' witness signatures from Solana. |
+| **Analyze** | Turns the last 40 days into a point cloud and measures its shape (persistent homology) and the token network's cohesion (Forman-Ricci curvature), each ranked against the basket's own past. |
+| **Decide** | Chooses basket members, classifies each basket as Quiet, Tense or Tearing, decides whether to raise an alert, and judges its own past alerts as hits or false alarms. |
+| **Act** | Hashes the reading, signs the hash into a Solana memo, publishes the files that redeploy the site, and sends an alert when a basket tears. |
+| **Verify** | Re-reads its memos and witness signatures on chain, and keeps every miss, unsigned reading and incident in its public record. |
 
 | Decision the agent takes on its own | Based on |
 |---|---|
@@ -1219,7 +1231,9 @@ The fixes: file names include seconds, and the agent takes a lock (`.agent.lock`
 
 Two later cycles, at 23:02 UTC on December 14 and 00:48 UTC on December 15, produced readings that are in the ledger but **not signed**. The most likely cause: at that time the public Devnet RPC was refusing requests from the agent's network (HTTP 429, "Connection rate limits exceeded", seen from the same connection), partly because open copies of the website were re-checking the whole ledger every minute from the same connection. Both readings stay published and marked as unsigned; they were not signed afterwards, because a late signature would not prove when the reading was made. Since then the agent retries rate-limited RPC calls with growing pauses, the website checks the chain once per new reading instead of every minute, and a busy RPC is reported as busy rather than as records missing from the chain.
 
-These three records stay in the ledger for transparency. They are listed in `public/data/incidents.json`, identified by transaction signature, so any change to that list is visible in the Git history. The website labels them "Known incident" in amber, with the explanation and links to both transactions. The red "Mismatch" label is reserved for differences without an explanation; there are none.
+There are also no readings between 04:11 and 12:58 UTC on December 15. The agent had just moved to GitHub Actions, and GitHub skipped every scheduled run that night. Since then each run takes hourly readings for about five hours and starts the next run itself, without relying on GitHub's scheduler (see [Running the agent in the cloud](#running-the-agent-in-the-cloud-github-actions)).
+
+The three incident records stay in the ledger for transparency. They are listed in `public/data/incidents.json`, identified by transaction signature, so any change to that list is visible in the Git history. The website labels them "Known incident" in amber, with the explanation and links to both transactions. The red "Mismatch" label is reserved for differences without an explanation; there are none.
 
 ---
 
