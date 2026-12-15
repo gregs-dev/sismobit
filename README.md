@@ -631,6 +631,7 @@ In short:
 - **Agent wallet:** the agent signs a Memo transaction on Solana Devnet for every reading, holding the SHA-256 of the full reading file.
 - **On-chain reads:** the website fetches the agent's Memo history from Solana and checks every published file against it, in the visitor's browser.
 - **Visitor wallets:** visitors connect Phantom and sign their own forecasts as Devnet Memos; the agent reads them back and scores them.
+- **Devnet relay:** the public Devnet RPC limits requests per IP, so on the hosted site forecasts are sent and confirmed through a small Vercel Edge Function, `api/rpc.ts`, which relays only the methods the site uses. The ledger audit still reads Solana directly, so it does not depend on this site; only if the public RPC keeps refusing does it read through the relay, and the page says so. A relayed transaction cannot be altered, because the wallet's signature covers it.
 
 Every reading becomes a public, independently verifiable record on Solana Devnet.
 
@@ -918,6 +919,7 @@ sismobit/
 │   ├── types.ts          data contracts
 │   └── wire.ts           Base58 and transaction encoding
 ├── src/                  React application
+├── api/rpc.ts            Vercel Edge Function: Devnet relay for sending forecasts
 ├── docs/                 screenshots and GIFs of the real application
 ├── video/                demo video and the scripts that recorded its narration
 ├── public/data/
@@ -1086,6 +1088,7 @@ All available variables are documented in `.env.example`.
 | `COINGECKO_API_KEY` | CoinGecko API key |
 | `COINGECKO_PLAN` | `demo` by default, or `pro` for a paid plan |
 | `SOLANA_RPC_URL` | Solana RPC the agent signs through; defaults to public Devnet. May be a private Devnet RPC with a key: it is never published |
+| `DEVNET_RPC_URL` | Set in the **Vercel** project, not in `.env`: optional private Devnet RPC for the `api/rpc.ts` relay. Never published |
 | `PUBLIC_SOLANA_RPC_URL` | Solana RPC the website uses to check the chain; published in `sismobit.json`, so it must be keyless (public Devnet by default) |
 | `AGENT_INTERVAL_MINUTES` | Time between agent cycles |
 | `TELEGRAM_BOT_TOKEN` | Optional Telegram bot token |

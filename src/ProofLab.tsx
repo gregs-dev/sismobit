@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { LedgerEntry, SismoData } from '../shared/types.ts';
 import { base58Decode, memoMessageParts } from '../shared/wire.ts';
-import { chainMemos, explorerTx, loadLedger, sha256Hex } from './lib.ts';
+import { chainMemos, devnetRpc, explorerTx, loadLedger, sha256Hex } from './lib.ts';
 
 const PART_COLORS = ['#0a0a0a', '#1f3fae', '#7c8bb8', '#c8f53a', '#d9d7cf'];
 
@@ -91,7 +91,7 @@ export function ProofLab({ data }: { data: SismoData | null }) {
   }, [blockhash, memoText]);
   const totalBytes = parts.reduce((t, p) => t + p.bytes.length, 0);
 
-  const rpcUrl = data?.agent.rpc ?? 'https://api.devnet.solana.com';
+  const rpcUrl = devnetRpc(data?.agent.rpc);
   useEffect(() => {
     rpc<{ value: { blockhash: string } }>(rpcUrl, 'getLatestBlockhash', [{ commitment: 'confirmed' }])
       .then((r) => setBlockhash(r.value.blockhash))

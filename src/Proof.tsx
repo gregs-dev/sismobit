@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { LedgerEntry, SismoData } from '../shared/types.ts';
-import { chainMemos, explorerAddr, explorerTx, fmtDate, fmtScore, fmtTime, loadLedger, sha256Hex } from './lib.ts';
+import { chainMemos, explorerAddr, memosViaRelay, explorerTx, fmtDate, fmtScore, fmtTime, loadLedger, sha256Hex } from './lib.ts';
 
 type Status = 'checking' | 'verified' | 'mismatch' | 'incident' | 'unsigned' | 'not-found';
 
@@ -44,6 +44,7 @@ export function Proof({ data, refresh }: { data: SismoData | null; refresh: numb
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [chainError, setChainError] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [viaRelay, setViaRelay] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -59,7 +60,10 @@ export function Proof({ data, refresh }: { data: SismoData | null; refresh: numb
       let memos: Awaited<ReturnType<typeof chainMemos>> = [];
       try {
         memos = await chainMemos(data.agent.rpc, data.agent.address, 1000);
-        if (alive) setChainError(false);
+        if (alive) {
+          setChainError(false);
+          setViaRelay(memosViaRelay);
+        }
       } catch {
         if (alive) {
           setChainError(true);
@@ -156,6 +160,12 @@ export function Proof({ data, refresh }: { data: SismoData | null; refresh: numb
             )}
             .
           </p>
+          {viaRelay && (
+            <p className="plab-note">
+              The public Solana RPC was busy, so these memos were read through SismoBit's relay. To check without
+              trusting this site, open any record on Solana Explorer.
+            </p>
+          )}
           {knownRows.length > 0 &&
             incidents.map((k) => (
               <div className="incident" key={k.date}>

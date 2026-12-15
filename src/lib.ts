@@ -94,6 +94,21 @@ export interface ChainMemo {
 }
 
 /** Reads the agent's recent memos straight from Solana. */
+/**
+ * Where the page sends transactions and polls their status. On the hosted site that is the /api/rpc
+ * relay (Vercel's network, optionally a private Devnet RPC), so a visitor's busy IP does not matter.
+ * A relayed send cannot be forged: the wallet's signature covers the transaction.
+ * Locally it is the public endpoint published by the agent.
+ */
+export function devnetRpc(published: string | undefined): string {
+  return relayAvailable() ? '/api/rpc' : (published ?? 'https://api.devnet.solana.com');
+}
+
+const relayAvailable = () => typeof location !== 'undefined' && /^sismobit[\w-]*\.vercel\.app$/.test(location.hostname);
+
+/** Whether the last ledger audit had to read the chain through SismoBit's relay instead of Solana directly. */
+export let memosViaRelay = false;
+
 let memoCache: { key: string; at: number; p: Promise<ChainMemo[]> } | null = null;
 
 /**
@@ -103,7 +118,20 @@ let memoCache: { key: string; at: number; p: Promise<ChainMemo[]> } | null = nul
 export async function chainMemos(rpc: string, address: string, limit = 1000): Promise<ChainMemo[]> {
   const key = `${rpc}|${address}`;
   if (!memoCache || memoCache.key !== key || Date.now() - memoCache.at > 60_000) {
-    const p = fetchMemos(rpc, address);
+    // The audit reads Solana directly, so it does not have to trust this site. Only when the public
+    // RPC keeps refusing does it fall back to the relay, and the page says so.
+    const p = fetchMemos(rpc, address, relayAvailable() ? 2 : 4)
+      .then((m) => {
+        memosViaRelay = false;
+        return m;
+      })
+      .catch((e) => {
+        if (!relayAvailable()) throw e;
+        return fetchMemos('/api/rpc', address, 3).then((m) => {
+          memosViaRelay = true;
+          return m;
+        });
+      });
     memoCache = { key, at: Date.now(), p };
     p.catch(() => {
       if (memoCache?.p === p) memoCache = null;
@@ -112,7 +140,7 @@ export async function chainMemos(rpc: string, address: string, limit = 1000): Pr
   return (await memoCache.p).slice(0, limit);
 }
 
-async function fetchMemos(rpc: string, address: string): Promise<ChainMemo[]> {
+async function fetchMemos(rpc: string, address: string, tries: number): Promise<ChainMemo[]> {
   for (let attempt = 1; ; attempt++) {
     const res = await fetch(rpc, {
       method: 'POST',
@@ -138,7 +166,7 @@ async function fetchMemos(rpc: string, address: string): Promise<ChainMemo[]> {
           blockTime: r.blockTime,
         }));
     }
-    if (attempt >= 4) throw new Error(body.error?.message ?? `Solana RPC answered ${res.status}`);
+    if (attempt >= tries) throw new Error(body.error?.message ?? `Solana RPC answered ${res.status}`);
     await new Promise((r) => setTimeout(r, attempt * 3000));
   }
 }

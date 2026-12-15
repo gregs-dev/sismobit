@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ForecastData, SectorOutput, SismoData } from '../shared/types.ts';
 import { base58Decode, base58Encode, joinParts, memoMessageParts, unsignedTransaction } from '../shared/wire.ts';
-import { explorerTx, fmtDate, fmtScore } from './lib.ts';
+import { devnetRpc, explorerTx, fmtDate, fmtScore } from './lib.ts';
 import { phantom, walletError } from './phantom.ts';
 
 async function loadForecasts(): Promise<ForecastData | null> {
@@ -196,7 +196,7 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
       setStatus('Connecting to your wallet...');
       const me = (await provider.connect()).publicKey.toString();
       // Phantom only says "reverted during simulation", so check the usual cause first.
-      const bal = await fetch(data.agent.rpc, {
+      const bal = await fetch(devnetRpc(data.agent.rpc), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getBalance', params: [me, { commitment: 'confirmed' }] }),
@@ -207,7 +207,7 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
         );
         return;
       }
-      const blockhash = await latestBlockhash(data.agent.rpc);
+      const blockhash = await latestBlockhash(devnetRpc(data.agent.rpc));
       const memo = `sismobit:forecast|v1|${sector.id}|${call}`;
       const message = joinParts(memoMessageParts(base58Decode(me), base58Decode(blockhash), memo, [base58Decode(agent)]));
       setStatus('Approve it in Phantom. SismoBit sends it to Solana Devnet itself, whatever network your wallet shows.');
@@ -230,7 +230,7 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
         const signed = signedBytes(res, message);
         setStatus('Signed. Sending to Solana Devnet...');
         try {
-          signature = await sendToDevnet(data.agent.rpc, signed, trace);
+          signature = await sendToDevnet(devnetRpc(data.agent.rpc), signed, trace);
         } catch (e) {
           const msg = e instanceof Error ? e.message : String(e);
           if (!/rate limit|too many requests|429/i.test(msg)) throw e;
@@ -244,7 +244,7 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
         signature = await phantomSends('Approve once more in Phantom: this version sends the transaction itself.');
       }
       setStatus('Waiting for Solana Devnet to confirm...');
-      if (!(await confirmedOnDevnet(data.agent.rpc, signature))) {
+      if (!(await confirmedOnDevnet(devnetRpc(data.agent.rpc), signature))) {
         setStatus(
           `Phantom signed, but the transaction never reached Solana Devnet, so nothing was recorded. In Phantom: Settings, Developer Settings, Testnet Mode, Solana Devnet. Then try again. [${trace.join('; ')}]`,
         );

@@ -2210,152 +2210,123 @@ mark {
   align-self: flex-start;
 }
 
-/* Today's shape score, worked out line by line */
-.calc {
+/* Today's shape score, solved on screen in display type */
+.solve {
   margin-top: 28px;
-  padding-top: 22px;
+  padding-top: 24px;
   border-top: 1px solid var(--line);
-  display: grid;
-  gap: 14px;
-  font-size: 14px;
 }
-.calc-line {
+.solve-label {
+  margin: 0 0 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mute);
+}
+.solve-line {
   display: grid;
-  grid-template-columns: 110px minmax(0, 1fr) auto;
-  gap: 12px;
+  grid-template-columns: 1.1em auto minmax(0, 1fr);
   align-items: baseline;
+  column-gap: 0.35em;
+  font-weight: 800;
+  font-size: clamp(24px, 2.3vw, 34px);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
   opacity: 0;
-  transform: translateY(6px);
+  transform: translateY(8px);
+  transition: opacity 0.4s ease, transform 0.4s ease;
 }
-.card.in .calc-line {
-  animation: calc-in 0.5s ease forwards;
-  animation-delay: var(--d);
+.solve-line + .solve-line {
+  margin-top: 8px;
 }
-@keyframes calc-in {
-  to {
-    opacity: 1;
-    transform: none;
-  }
+.solve-line.on,
+.solve-caption.on,
+.solve-state.on,
+.solve-bars.on {
+  opacity: 1;
+  transform: none;
 }
-.calc-label,
-.calc-formula,
-.calc-bars-row {
-  grid-template-columns: 1fr;
+.solve-formula {
+  display: block;
+  font-size: clamp(26px, 2.6vw, 38px);
+  margin-bottom: 14px;
 }
-.calc-label {
-  font-size: 13px;
-  font-weight: 600;
+.solve-op {
   color: var(--mute);
-}
-.calc-formula {
-  font-family: var(--mono);
-  font-size: 18px;
-  font-weight: 400;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: rgba(17, 17, 17, 0.04);
-}
-.calc-what {
-  color: var(--mute);
-  font-weight: 500;
-}
-.calc-expr {
-  font-family: var(--mono);
-  font-size: 13px;
-  color: var(--mute);
-  overflow-wrap: anywhere;
-}
-.calc-val {
-  font-family: var(--mono);
-  font-weight: 600;
-  text-align: right;
-  white-space: nowrap;
-}
-.sci sup {
-  font-size: 0.7em;
-  margin-left: 1px;
-}
-.calc-total {
-  padding-top: 10px;
-  border-top: 1px dashed var(--line);
-}
-.calc-total .calc-what {
-  color: var(--fg);
   font-weight: 700;
 }
-.calc-score .calc-val b {
-  font-family: inherit;
-  font-size: 30px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  padding: 0 8px;
-  border-radius: 8px;
-  background: var(--lime);
+.solve-num {
+  white-space: nowrap;
 }
-.calc-bars {
+.solve-num sup {
+  font-size: 0.55em;
+  margin-left: 0.05em;
+}
+.solve-why {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--mute);
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+.solve-total {
+  margin-top: 14px !important;
+  padding-top: 12px;
+  border-top: 2px solid var(--fg);
+}
+.solve-bars {
   display: flex;
   align-items: flex-end;
   gap: 2px;
-  height: 96px;
+  height: 92px;
+  margin-top: 26px;
+  opacity: 0;
+  transition: opacity 0.3s ease;
 }
-.calc-bars i {
+.solve-bars i {
   flex: 1;
   border-radius: 2px 2px 0 0;
   background: rgba(17, 17, 17, 0.12);
-  transform-origin: bottom;
-  transform: scaleY(0);
+  transition: height 0.25s ease;
 }
-.calc-bars i.on {
+.solve-bars i.low {
   background: var(--lime);
 }
-.card.in .calc-bars i {
-  animation: calc-bar 0.5s ease forwards;
-  animation-delay: calc(var(--d) + var(--i) * 18ms);
-}
-@keyframes calc-bar {
-  to {
-    transform: scaleY(1);
-  }
-}
-.calc-note {
+.solve-caption {
+  margin: 8px 0 0;
   font-size: 12px;
   color: var(--mute);
+  opacity: 0;
+  transition: opacity 0.4s ease;
 }
-@media (max-width: 560px) {
-  .calc-line {
-    grid-template-columns: 1fr auto;
-  }
-  .calc-line .calc-expr {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-  .calc-formula {
-    font-size: 15px;
-  }
-  .calc-label,
-  .calc-formula,
-  .calc-bars-row,
-  .calc-state-row {
-    grid-template-columns: 1fr;
-  }
-  .calc-track-scale {
-    display: none;
-  }
+.solve-rank {
+  grid-template-columns: auto auto auto;
+  justify-content: start;
+  column-gap: 0.4em;
+  margin-top: 22px !important;
+  font-size: clamp(36px, 3.6vw, 56px);
 }
-@media (prefers-reduced-motion: reduce) {
-  .calc-line,
-  .calc-bars i {
-    opacity: 1;
-    transform: none;
-    animation: none !important;
-  }
+.solve-frac {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.25em;
 }
-.calc-state-row {
-  grid-template-columns: 1fr;
-  gap: 6px;
-  margin-top: 6px;
+.solve-div {
+  color: var(--mute);
 }
-.calc-track {
+.solve-score {
+  font-size: 1.15em;
+}
+.solve-state {
+  margin-top: 18px;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.solve-state .solve-caption {
+  opacity: 1;
+}
+.solve-track {
   position: relative;
   display: grid;
   grid-template-columns: 70fr 25fr 5fr;
@@ -2365,63 +2336,52 @@ mark {
   font-size: 12px;
   font-weight: 600;
 }
-.calc-track .z {
+.solve-track .z {
   display: flex;
   align-items: center;
   padding-left: 10px;
-  white-space: nowrap;
-  overflow: hidden;
-}
-.calc-track .quiet {
   background: rgba(17, 17, 17, 0.05);
 }
-.calc-track .tense {
+.solve-track .z + .z {
   background: rgba(17, 17, 17, 0.12);
 }
-.calc-track .tearing {
+.solve-track .z.dark {
   background: var(--ink);
-  color: transparent;
 }
-.calc-pin {
+.solve-track i {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 0;
   width: 4px;
   margin-left: -2px;
   border-radius: 2px;
   background: var(--lime);
   box-shadow: 0 0 0 2px var(--ink);
 }
-.card.in .calc-pin {
-  animation: calc-pin 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
-  animation-delay: var(--d);
-}
-@keyframes calc-pin {
-  to {
-    left: var(--x);
+@media (max-width: 560px) {
+  .solve-line {
+    grid-template-columns: 1.1em minmax(0, 1fr);
+  }
+  .solve-why {
+    grid-column: 2;
+  }
+  .solve-rank {
+    grid-template-columns: auto auto auto;
+    font-size: 32px;
+  }
+  .solve-frac {
+    white-space: nowrap;
+  }
+  .solve-formula {
+    font-size: 21px;
   }
 }
-.calc-track-scale {
-  position: relative;
-  height: 14px;
-  font-size: 11px;
-  color: var(--mute);
-}
-.calc-track-scale span {
-  position: absolute;
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
-.calc-track-scale span:first-child {
-  transform: none;
-}
-.calc-track-scale span:last-child {
-  transform: translateX(-100%);
-}
 @media (prefers-reduced-motion: reduce) {
-  .calc-pin {
-    left: var(--x);
-    animation: none !important;
+  .solve-line,
+  .solve-caption,
+  .solve-state,
+  .solve-bars,
+  .solve-bars i {
+    transition: none;
   }
 }
