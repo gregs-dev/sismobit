@@ -22,6 +22,8 @@ if errorlevel 1 (
     gh repo create gregs-dev/sismobit --public --source . --push --description "A seismograph for the Solana market. CoinGecko data, persistent homology, readings signed on Solana."
   )
 ) else (
+  rem The cloud agent pushes readings every hour: take them first.
+  git pull -q --rebase --autostash origin main
   git push -u origin main
 )
 echo.

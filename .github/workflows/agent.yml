@@ -1,24 +1,28 @@
-# Runs the SismoBit agent in the cloud: one reading every hour, no computer needs to stay on.
+# Runs the SismoBit agent in the cloud, so no computer has to stay on.
+# GitHub may delay or skip scheduled runs, so each run takes one reading per hour for about
+# five hours and then starts the next run itself. The schedule only restarts the chain if it stops.
 # Secrets (Settings > Secrets and variables > Actions): COINGECKO_API_KEY, AGENT_KEYPAIR
 # (the contents of .keys/agent.json) and, optionally, SOLANA_RPC_URL (a private Devnet RPC).
+# To stop the agent, cancel the running workflow and disable it in the Actions tab.
 name: Agent
 
 on:
   schedule:
-    - cron: '7 * * * *'
+    - cron: '7 */3 * * *'
   workflow_dispatch:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: agent
   cancel-in-progress: false
 
 jobs:
-  reading:
+  readings:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
 
@@ -37,7 +41,7 @@ jobs:
           printf '%s' "$AGENT_KEYPAIR" > .keys/agent.json
           chmod 600 .keys/agent.json
 
-      - name: Reading
+      - name: Hourly readings
         env:
           COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
           COINGECKO_PLAN: demo
@@ -45,19 +49,33 @@ jobs:
           PUBLIC_SOLANA_RPC_URL: https://api.devnet.solana.com
           AGENT_INTERVAL_MINUTES: 60
           PUBLISH_TO_GIT: 'false'
-        run: npm run agent:once
-
-      - name: Publish
-        if: always()
         run: |
-          rm -f .keys/agent.json
           git config user.name "sismobit-agent"
           git config user.email "sismobit-agent@users.noreply.github.com"
-          git add public/data data/raw
-          if git diff --cached --quiet; then echo "Nothing new."; exit 0; fi
-          git commit -q -m "Reading $(date -u +%Y-%m-%dT%H:%MZ)"
-          for i in 1 2 3; do
-            git pull -q --rebase && git push -q && exit 0
-            sleep 10
+          start=$(date +%s)
+          while true; do
+            began=$(date +%s)
+            npm run agent:once || echo "This reading failed; the next one runs on schedule."
+            git add public/data data/raw
+            if ! git diff --cached --quiet; then
+              git commit -q -m "Reading $(date -u +%Y-%m-%dT%H:%MZ)"
+              for i in 1 2 3; do
+                git pull -q --rebase && git push -q && break
+                sleep 10
+              done
+            fi
+            next=$((began + 3600))
+            # Stop after about five hours, leaving room in the six-hour job limit.
+            if [ $((next - start)) -gt 18000 ]; then break; fi
+            sleep $((next - $(date +%s)))
           done
-          exit 1
+
+      - name: Remove key
+        if: always()
+        run: rm -f .keys/agent.json
+
+      - name: Start the next run
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run agent.yml --ref main

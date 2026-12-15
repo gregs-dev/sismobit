@@ -1107,7 +1107,7 @@ Vercel hosts the frontend; it does not run the autonomous agent.
 
 #### Running the agent in the cloud (GitHub Actions)
 
-The live agent runs on GitHub Actions, so no computer has to stay on. `.github/workflows/agent.yml` starts one cycle every hour (`npm run agent:once`), then commits `public/data` and the cached histories in `data/raw`; the push redeploys the site on Vercel. GitHub may start a scheduled run a few minutes late.
+The live agent runs on GitHub Actions, so no computer has to stay on. `.github/workflows/agent.yml` runs one cycle every hour (`npm run agent:once`) and commits `public/data` and the cached histories in `data/raw` after each; every push redeploys the site on Vercel. GitHub can delay or skip scheduled runs, so the agent does not rely on them: each run takes hourly readings for about five hours (inside the six-hour job limit) and then starts the next run itself. A schedule every three hours only restarts the chain if it ever stops; runs never overlap.
 
 It needs three repository secrets (Settings → Secrets and variables → Actions): `COINGECKO_API_KEY`, `AGENT_KEYPAIR` (the contents of `.keys/agent.json`) and, optionally, `SOLANA_RPC_URL`. They are encrypted by GitHub, masked in logs, and never written to the repository; the key file is deleted before the commit step. On Windows, `setup-cloud.bat` sets them with the GitHub CLI from your local `.env` and starts the first run. Run only one agent at a time: stop the local one before enabling the workflow.
 
