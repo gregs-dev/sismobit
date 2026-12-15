@@ -707,7 +707,7 @@ Witness transactions use Devnet test SOL, not real funds.
 
 ## Interactive Features
 
-The website is designed as a research interface rather than a static dashboard. It is a single page, in this order.
+The website is designed as a research interface rather than a static dashboard. It is a single page, in this order. All dates and times on it are in UTC, like the daily closes and the readings.
 
 ### 1. Live reading
 
@@ -730,6 +730,7 @@ Visitors move through the year and watch the point cloud and the token network c
 ### 4. Inside today's reading
 
 - **Pulling the shape apart:** the tokens that explain most of today's strongest loops, with their share.
+- **Today's shape score, solved:** the score worked out on screen from the published numbers, line by line: each stored loop's (death − birth)² ÷ 4, the smaller loops, the L1 norm, the basket's past days of L1 sorted, and the rank that gives the score (for example 157 ÷ 325 = 48%), then where it sits between Quiet, Tense and Tearing. The figures are the live reading's own; the sum matches the published score exactly.
 - **On-chain liquidity:** basket reserve in Solana DEX pools (SOL excluded), its history across readings, the thinnest exit, and a per-token table of reserve, 24-hour on-chain volume and reserve over market cap.
 
 ### 5. One crash, up close

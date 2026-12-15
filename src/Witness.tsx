@@ -163,20 +163,27 @@ export function WitnessPanel({ data, sector, refresh }: Props) {
     (async () => {
       if (!sector || !data?.agent.address) return;
       const ledger = await loadLedger();
-      const last = ledger.filter((e) => e.sector === sector.id && e.signature).at(-1) ?? null;
-      if (!alive) return;
-      setReading(last);
-      if (!last) {
-        setCheck('none');
+      const signed = ledger.filter((e) => e.sector === sector.id && e.signature);
+      if (!signed.length) {
+        if (alive) {
+          setReading(null);
+          setCheck('none');
+        }
         return;
       }
       try {
-        const [bytes, memos] = await Promise.all([
-          fetch(`/${last.file}`).then((r) => r.arrayBuffer()),
-          chainMemos(data.agent.rpc, data.agent.address, 1000),
-        ]);
-        const hash = await sha256Hex(bytes);
-        const memo = memos.find((m) => m.signature === last.signature)?.memo ?? '';
+        const memos = await chainMemos(data.agent.rpc, data.agent.address, 1000);
+        const bySig = new Map(memos.map((m) => [m.signature, m.memo]));
+        // The newest signed reading the chain already shows (a reading signed a few seconds ago may not be listed yet).
+        const last = [...signed].reverse().find((e) => bySig.has(e.signature!)) ?? signed[signed.length - 1];
+        if (!alive) return;
+        setReading(last);
+        const memo = bySig.get(last.signature!) ?? '';
+        if (!memo) {
+          setCheck('busy');
+          return;
+        }
+        const hash = await sha256Hex(await fetch(`/${last.file}`).then((r) => r.arrayBuffer()));
         if (alive) setCheck(hash === last.hash && memo.includes(`sha256=${hash}`) ? 'verified' : 'mismatch');
       } catch {
         if (alive) setCheck('busy');
@@ -292,7 +299,7 @@ export function WitnessPanel({ data, sector, refresh }: Props) {
     checking: 'Checking it against Solana in your browser...',
     verified: 'Your browser recomputed its SHA-256 and found the same hash in the agent\'s memo on Solana.',
     mismatch: 'The file does not match its memo on Solana. Nothing to witness here.',
-    busy: 'The Solana RPC is busy right now; reload in a minute to check it.',
+    busy: 'Solana could not be read right now, or this reading is not listed on chain yet; reload in a minute to check it.',
     none: 'No signed reading for this basket yet.',
   };
 
@@ -311,7 +318,7 @@ export function WitnessPanel({ data, sector, refresh }: Props) {
               </span>
             </>
           ) : (
-            <span>Waiting for the agent's first signed reading.</span>
+            <span>{check === 'none' ? "Waiting for the agent's first signed reading." : 'Loading the latest signed reading...'}</span>
           )}
         </p>
         {reading && <p className="mono fc-hash">{`sha256 ${reading.hash}`}</p>}
