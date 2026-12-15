@@ -15,7 +15,7 @@ import { BASKET_VERSION, METHOD, SECTORS } from './lib/config.ts';
 import { marketsByIds } from './lib/coingecko.ts';
 import { analyze } from './lib/analyze.ts';
 import { attachLiquidity } from './lib/liquidity.ts';
-import { updateForecasts } from './lib/forecasts.ts';
+import { updateWitnesses } from './lib/witnesses.ts';
 import { fetchSector, refreshSector } from './fetch.ts';
 import { explorerTx, getBalance, loadKeypair, sendMemo } from './lib/solana.ts';
 import type { RawSector } from './lib/series.ts';
@@ -235,10 +235,10 @@ async function cycle(): Promise<void> {
 
   if (kp) {
     try {
-      const n = await updateForecasts(env.solanaRpc, kp.address, sectors);
-      log(`${n} public forecast${n === 1 ? '' : 's'} on record.`);
+      const w = await updateWitnesses(env.solanaRpc, kp.address, ledger);
+      log(`${w.witnesses.length} witness signature${w.witnesses.length === 1 ? '' : 's'} on record, from ${w.wallets} wallet${w.wallets === 1 ? '' : 's'}.`);
     } catch (e) {
-      log(`Could not read forecasts from Solana: ${e instanceof Error ? e.message : e}`);
+      log(`Could not read witnesses from Solana: ${e instanceof Error ? e.message : e}`);
     }
   }
 }

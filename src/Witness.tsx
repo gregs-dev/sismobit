@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import type { ForecastData, SectorOutput, SismoData } from '../shared/types.ts';
+import type { LedgerEntry, SectorOutput, SismoData, WitnessData } from '../shared/types.ts';
 import { base58Decode, base58Encode, joinParts, memoMessageParts, unsignedTransaction } from '../shared/wire.ts';
-import { devnetRpc, explorerTx, fmtDate, fmtScore } from './lib.ts';
+import { chainMemos, devnetRpc, explorerTx, fmtDate, fmtScore, fmtTime, loadLedger, sha256Hex } from './lib.ts';
 import { phantom, walletError } from './phantom.ts';
 
-async function loadForecasts(): Promise<ForecastData | null> {
+async function loadWitnesses(): Promise<WitnessData | null> {
   try {
-    const res = await fetch(`/data/forecasts.json?t=${Date.now()}`);
-    return res.ok ? ((await res.json()) as ForecastData) : null;
+    const res = await fetch(`/data/witnesses.json?t=${Date.now()}`);
+    return res.ok ? ((await res.json()) as WitnessData) : null;
   } catch {
     return null;
   }
@@ -135,38 +135,63 @@ interface Props {
   refresh: number;
 }
 
+type Check = 'checking' | 'verified' | 'mismatch' | 'busy' | 'none';
+
 /**
- * Visitors sign a yes-or-no forecast on Solana with their own wallet. The
- * agent finds it on-chain, judges it with CoinGecko data after the window
- * closes, and scores the crowd against SismoBit's own call.
+ * A visitor checks the latest signed reading against its memo on Solana, in their
+ * own browser, and signs a Memo saying they did. The agent finds these signatures
+ * on-chain and publishes how many independent wallets vouched for each reading.
  */
-export function ForecastPanel({ data, sector, refresh }: Props) {
-  const [fc, setFc] = useState<ForecastData | null>(null);
+export function WitnessPanel({ data, sector, refresh }: Props) {
+  const [wd, setWd] = useState<WitnessData | null>(null);
+  const [reading, setReading] = useState<LedgerEntry | null>(null);
+  const [check, setCheck] = useState<Check>('checking');
   const [status, setStatus] = useState('');
   const [sig, setSig] = useState<string | null>(null);
-  const [picked, setPicked] = useState<'yes' | 'no' | null>(null);
+  const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [store, setStore] = useState<{ href: string; label: string } | null>(null);
 
   useEffect(() => {
-    loadForecasts().then(setFc);
+    loadWitnesses().then(setWd);
   }, [refresh]);
 
-  const q = fc?.questions.find((x) => x.sector === sector?.id);
-  const drop = q ? Math.round(q.drop * 100) : Math.round((sector?.crashDrop ?? 0.25) * 40);
-  const days = q?.days ?? 7;
-  const tense = q?.tenseScore ?? 70;
-  const score = sector?.live.score ?? null;
-  const sismoCall = score === null ? null : score >= tense ? 'yes' : 'no';
+  // The reading to witness: the newest signed one of this basket, checked here and now.
+  useEffect(() => {
+    let alive = true;
+    setCheck('checking');
+    (async () => {
+      if (!sector || !data?.agent.address) return;
+      const ledger = await loadLedger();
+      const last = ledger.filter((e) => e.sector === sector.id && e.signature).at(-1) ?? null;
+      if (!alive) return;
+      setReading(last);
+      if (!last) {
+        setCheck('none');
+        return;
+      }
+      try {
+        const [bytes, memos] = await Promise.all([
+          fetch(`/${last.file}`).then((r) => r.arrayBuffer()),
+          chainMemos(data.agent.rpc, data.agent.address, 1000),
+        ]);
+        const hash = await sha256Hex(bytes);
+        const memo = memos.find((m) => m.signature === last.signature)?.memo ?? '';
+        if (alive) setCheck(hash === last.hash && memo.includes(`sha256=${hash}`) ? 'verified' : 'mismatch');
+      } catch {
+        if (alive) setCheck('busy');
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [sector, data, refresh]);
 
-  const send = async (call: 'yes' | 'no') => {
+  const send = async () => {
     setSig(null);
     const provider = phantom();
     const agent = data?.agent.address;
-    if (!sector || !agent) {
-      setStatus('The agent has no wallet yet, so forecasts cannot be recorded.');
-      return;
-    }
+    if (!sector || !agent || !reading || check !== 'verified') return;
     if (!provider) {
       const ua = navigator.userAgent;
       const ios = /iPhone|iPad|iPod/i.test(ua);
@@ -180,9 +205,9 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
       );
       if (ios || android) {
         // Open this page inside Phantom's in-app browser, where the wallet is available.
-        const page = encodeURIComponent(`${location.origin}${location.pathname}#forecast`);
+        const page = encodeURIComponent(`${location.origin}${location.pathname}#witness`);
         const ref = encodeURIComponent(location.origin);
-        setStatus('Opening this page in the Phantom app. If it does not open, install Phantom first, then tap your answer again.');
+        setStatus('Opening this page in the Phantom app. If it does not open, install Phantom first, then tap the button again.');
         window.location.href = `https://phantom.app/ul/browse/${page}?ref=${ref}`;
       } else {
         setStatus('Phantom was not found in this browser. Install the extension, reload this page and sign again.');
@@ -190,12 +215,10 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
       return;
     }
     setStore(null);
-    setPicked(null);
     setBusy(true);
     try {
       setStatus('Connecting to your wallet...');
       const me = (await provider.connect()).publicKey.toString();
-      // Phantom only says "reverted during simulation", so check the usual cause first.
       const bal = await fetch(devnetRpc(data.agent.rpc), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -208,9 +231,9 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
         return;
       }
       const blockhash = await latestBlockhash(devnetRpc(data.agent.rpc));
-      const memo = `sismobit:forecast|v1|${sector.id}|${call}`;
+      const memo = `sismobit:witness|v1|${sector.id}|${reading.hash}`;
       const message = joinParts(memoMessageParts(base58Decode(me), base58Decode(blockhash), memo, [base58Decode(agent)]));
-      setStatus('Approve it in Phantom. It shows a transfer of 0 SOL to the agent: that only links your forecast to the agent\'s address, nothing is moved. SismoBit sends it to Solana Devnet itself.');
+      setStatus('Approve it in Phantom. It shows a transfer of 0 SOL to the agent: that only links your signature to the agent\'s address, nothing is moved. SismoBit sends it to Solana Devnet itself.');
       const unsigned = unsignedTransaction(message);
       let signature: string;
       const trace: string[] = [];
@@ -252,11 +275,9 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
         return;
       }
       setSig(signature);
-      setPicked(call);
+      setDone(reading.hash);
       setStatus(
-        `Your call, ${call === 'yes' ? 'it tears' : 'it holds'}, is recorded on Solana Devnet from ${short(me)}. The agent will pick it up on its next reading and judge it on ${fmtDate(
-          new Date(Date.now() + (days - 1) * 864e5).toISOString(),
-        )}.`,
+        `You are now a witness to the ${sector.name} reading of ${fmtDate(reading.at)}, ${fmtTime(reading.at)}, signed on Solana Devnet from ${short(me)}. The agent will count it on its next reading.`,
       );
     } catch (e) {
       setStatus(walletError(e));
@@ -265,31 +286,46 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
     }
   };
 
-  const pct = (t: { right: number; total: number } | undefined) =>
-    t && t.total ? `${Math.round((t.right / t.total) * 100)}%` : '—';
-  const list = (fc?.forecasts ?? []).slice(0, 8);
+  const count = reading ? (wd?.byHash[reading.hash] ?? 0) : 0;
+  const list = (wd?.witnesses ?? []).slice(0, 8);
+  const checkText: Record<Check, string> = {
+    checking: 'Checking it against Solana in your browser...',
+    verified: 'Your browser recomputed its SHA-256 and found the same hash in the agent\'s memo on Solana.',
+    mismatch: 'The file does not match its memo on Solana. Nothing to witness here.',
+    busy: 'The Solana RPC is busy right now; reload in a minute to check it.',
+    none: 'No signed reading for this basket yet.',
+  };
 
   return (
     <div className="fc">
       <div className="fc-ask reveal d2">
-        <div className="fact-label">{sector?.name ?? 'Basket'}, the question</div>
+        <div className="fact-label">{sector?.name ?? 'Basket'}, latest signed reading</div>
         <p className="fc-q">
-          Will the basket fall <b>{drop}% or more</b> below today's level at any point in the next <b>{days} days</b>?
+          {reading ? (
+            <>
+              <span>{`${fmtDate(reading.at)}, ${fmtTime(reading.at)}. Shape score `}</span>
+              <b>{fmtScore(reading.score)}</b>
+              <span>{'. '}</span>
+              <span className={`badge ${check === 'verified' ? 'ok' : check === 'mismatch' ? 'bad' : ''}`}>
+                {check === 'verified' ? 'Verified' : check === 'mismatch' ? 'Mismatch' : 'Checking'}
+              </span>
+            </>
+          ) : (
+            <span>Waiting for the agent's first signed reading.</span>
+          )}
         </p>
+        {reading && <p className="mono fc-hash">{`sha256 ${reading.hash}`}</p>}
+        <p className="plab-note">{checkText[check]}</p>
         <div className="fc-buttons">
-          <button className={`btn${(picked ?? 'yes') === 'yes' ? ' solid' : ''}`} disabled={busy} aria-pressed={picked === 'yes'} onClick={() => send('yes')}>
-            <span hidden={picked !== 'yes'}>✓ </span>
-            <span>Yes, it tears</span>
-          </button>
-          <button className={`btn${picked === 'no' ? ' solid' : ''}`} disabled={busy} aria-pressed={picked === 'no'} onClick={() => send('no')}>
-            <span hidden={picked !== 'no'}>✓ </span>
-            <span>No, it holds</span>
+          <button className="btn solid" disabled={busy || check !== 'verified' || done === reading?.hash} onClick={send}>
+            <span hidden={done !== reading?.hash || !reading}>✓ </span>
+            <span>{done && done === reading?.hash ? 'You witnessed this reading' : 'I checked it. Sign as a witness'}</span>
           </button>
         </div>
         {status && <p className="plab-note">{status}</p>}
         {sig && (
           <a className="plab-link" href={explorerTx(sig)} target="_blank" rel="noreferrer">
-            Your forecast on Solana Explorer
+            Your signature on Solana Explorer
           </a>
         )}
         {store && (
@@ -298,52 +334,39 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
           </a>
         )}
         <p className="fine">
-          SismoBit answers with a rule fixed before launch: yes when the shape score is {tense} or more. It reads{' '}
-          {fmtScore(score)} right now, so its answer is <b>{sismoCall === null ? 'not ready' : sismoCall}</b>. Both answers
-          are judged on the same CoinGecko closes. This is an instability rule, not a calibrated price forecast. Your
-          answer is a Memo signed by your wallet on Solana Devnet with test SOL; it costs nothing real. One forecast
-          per wallet, per basket, per day.
+          A witness is a Memo signed by your own wallet on Solana Devnet, naming the reading's basket and SHA-256.
+          It says you checked this file against the chain yourself. It costs only test SOL. One witness per wallet per
+          reading; the agent ignores anything that does not name a signed reading.
         </p>
       </div>
 
       <div className="fc-board reveal d3">
         <div className="fc-tally">
           <div>
-            <div className="fact-label">Visitors right</div>
+            <div className="fact-label">Witnesses of this reading</div>
             <div className="big-number" style={{ fontSize: 'clamp(48px, 5vw, 84px)' }}>
-              {pct(fc?.crowd)}
+              {String(count)}
             </div>
-            <div className="plab-note">
-              {fc?.crowd.right ?? 0} of {fc?.crowd.total ?? 0} judged
-            </div>
+            <div className="plab-note">independent wallets</div>
           </div>
           <div>
-            <div className="fact-label">SismoBit right</div>
+            <div className="fact-label">All witnesses</div>
             <div className="big-number" style={{ fontSize: 'clamp(48px, 5vw, 84px)' }}>
-              {pct(fc?.sismobit)}
+              {String(wd?.witnesses.length ?? 0)}
             </div>
-            <div className="plab-note">
-              {fc?.sismobit.right ?? 0} of {fc?.sismobit.total ?? 0} judged, same days
-            </div>
+            <div className="plab-note">{`from ${wd?.wallets ?? 0} wallets, across ${Object.keys(wd?.byHash ?? {}).length} readings`}</div>
           </div>
         </div>
         <div className="ledger" style={{ marginTop: 28 }}>
-          {list.length === 0 && <p className="plab-note">No forecast yet. Be the first.</p>}
-          {list.map((f) => (
-            <div className="ledger-row fc-row" key={f.signature}>
-              <span className="mono">{short(f.wallet)}</span>
-              <span>{fc?.questions.find((x) => x.sector === f.sector)?.name ?? f.sector}</span>
-              <span>{f.call === 'yes' ? 'Tears' : 'Holds'}</span>
-              <span className="mono">
-                {f.outcome === null ? `judged ${fmtDate(f.resolvesOn)}` : `${(f.worst ?? 0) * 100 > 0 ? '+' : ''}${((f.worst ?? 0) * 100).toFixed(1)}% low`}
-              </span>
-              <a
-                className={`badge ${f.outcome === null ? '' : f.call === f.outcome ? 'ok' : 'bad'}`}
-                href={explorerTx(f.signature)}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {f.outcome === null ? 'Open' : f.call === f.outcome ? 'Right' : 'Wrong'}
+          {list.length === 0 && <p className="plab-note">No witness yet. Be the first.</p>}
+          {list.map((w) => (
+            <div className="ledger-row fc-row" key={w.signature}>
+              <span className="mono">{short(w.wallet)}</span>
+              <span>{data?.sectors.find((s) => s.id === w.sector)?.name ?? w.sector}</span>
+              <span>{`reading of ${fmtDate(w.readingAt)}, ${fmtTime(w.readingAt)}`}</span>
+              <span className="mono">{w.hash.slice(0, 8)}</span>
+              <a className="badge ok" href={explorerTx(w.signature)} target="_blank" rel="noreferrer">
+                Signed
               </a>
             </div>
           ))}

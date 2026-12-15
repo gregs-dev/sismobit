@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { ForecastData, LedgerEntry, SectorOutput, SismoData } from '../shared/types.ts';
+import type { LedgerEntry, SectorOutput, SismoData, WitnessData } from '../shared/types.ts';
 import { ago, explorerTx, fmtDate, fmtScore, fmtTime, loadLedger } from './lib.ts';
 import { fmtUsd } from './Extra.tsx';
 
@@ -203,10 +203,10 @@ export function CrashStory({
 /* What the agent did in its last cycle, and where each input came from. */
 /* ------------------------------------------------------------------ */
 
-async function loadForecasts(): Promise<ForecastData | null> {
+async function loadWitnesses(): Promise<WitnessData | null> {
   try {
-    const res = await fetch(`/data/forecasts.json?t=${Date.now()}`);
-    return res.ok ? ((await res.json()) as ForecastData) : null;
+    const res = await fetch(`/data/witnesses.json?t=${Date.now()}`);
+    return res.ok ? ((await res.json()) as WitnessData) : null;
   } catch {
     return null;
   }
@@ -216,14 +216,14 @@ const shortSig = (s: string) => `${s.slice(0, 6)}...${s.slice(-6)}`;
 
 export function AgentLog({ data, refresh }: { data: SismoData | null; refresh: number }) {
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
-  const [fc, setFc] = useState<ForecastData | null>(null);
+  const [wd, setWd] = useState<WitnessData | null>(null);
 
   useEffect(() => {
     let alive = true;
-    Promise.all([loadLedger(), loadForecasts()]).then(([l, f]) => {
+    Promise.all([loadLedger(), loadWitnesses()]).then(([l, w]) => {
       if (!alive) return;
       setLedger(l);
-      setFc(f);
+      setWd(w);
     });
     return () => {
       alive = false;
@@ -258,7 +258,6 @@ export function AgentLog({ data, refresh }: { data: SismoData | null; refresh: n
   const ranHours = hours.filter((h) => h.ran).length;
   const next = Date.parse(data.generatedAt) + data.agent.intervalMinutes * 60_000;
   const mins = Math.round((next - Date.now()) / 60_000);
-  const judged = fc ? fc.forecasts.filter((f) => f.outcome !== null).length : 0;
 
   const steps = [
     {
@@ -294,10 +293,10 @@ export function AgentLog({ data, refresh }: { data: SismoData | null; refresh: n
       src: ['Solana Memo program'],
     },
     {
-      what: 'Checked calls',
-      text: fc
-        ? `${fc.forecasts.length} visitor forecasts found on-chain, ${judged} already judged against CoinGecko closes.`
-        : 'Looked for visitor forecasts on-chain.',
+      what: 'Counted witnesses',
+      text: wd
+        ? `${wd.witnesses.length} witness signature${wd.witnesses.length === 1 ? '' : 's'} found on-chain, from ${wd.wallets} independent wallet${wd.wallets === 1 ? '' : 's'}.`
+        : 'Looked for witness signatures on-chain.',
       src: ['Solana getSignaturesForAddress'],
     },
   ].filter(Boolean) as { what: string; text: string; src: string[]; sigs?: string[] }[];

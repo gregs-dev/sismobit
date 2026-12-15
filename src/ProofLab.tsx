@@ -175,8 +175,8 @@ export function ProofLab({ data }: { data: SismoData | null }) {
             </span>
           ))}
         </div>
-        <a className="btn solid" href="#forecast" style={{ marginTop: 22, textDecoration: 'none', justifySelf: 'start' }}>
-          Sign one yourself
+        <a className="btn solid" href="#witness" style={{ marginTop: 22, textDecoration: 'none', justifySelf: 'start' }}>
+          Witness a reading yourself
         </a>
       </div>
     </div>

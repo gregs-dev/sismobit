@@ -5,7 +5,7 @@ import { Chart } from './Chart.tsx';
 import { Proof } from './Proof.tsx';
 import { ShapeLab } from './ShapeLab.tsx';
 import { ProofLab } from './ProofLab.tsx';
-import { ForecastPanel } from './Forecast.tsx';
+import { WitnessPanel } from './Witness.tsx';
 import { NetMap } from './NetMap.tsx';
 import { AgentLog, CrashStory, pickCrash } from './Story.tsx';
 import { ComparePanel } from './Compare.tsx';
@@ -249,8 +249,8 @@ export function App() {
         </nav>
         <div className="nav-right">
           {data && <span className="live">Live, {ago(data.generatedAt)}</span>}
-          <a className="btn dark" href="#forecast">
-            Sign your call <i className="btn-dot" />
+          <a className="btn dark" href="#witness">
+            Be a witness <i className="btn-dot" />
           </a>
         </div>
       </header>
@@ -276,8 +276,8 @@ export function App() {
               <a className="btn dark" href="#reading">
                 See today's reading <i className="btn-dot" />
               </a>
-              <a className="btn ghost" href="#forecast">
-                Sign a forecast
+              <a className="btn ghost" href="#witness">
+                Check it yourself
               </a>
             </div>
             <p className="micro reveal d3">
@@ -756,18 +756,19 @@ export function App() {
           </div>
         </section>
 
-        <section className="band navy" id="forecast">
+        <section className="band navy" id="witness">
           <p className="eyebrow">Your turn</p>
           <h2 className="display">
-            Read the shape.
+            Don't trust it.
             <br />
-            Sign your <mark>call.</mark>
+            Check it. <mark>Sign it.</mark>
           </h2>
           <p className="lead dim">
-            Answer the question SismoBit answers, with your own wallet. The agent finds every forecast on-chain, judges it with
-            CoinGecko data when the window closes and keeps a public score of traders against the machine.
+            Your browser checks the agent's latest reading against Solana. If it matches, sign that you checked it, with
+            your own wallet. The agent finds every witness on-chain, and each reading shows how many independent wallets
+            vouched for it: not only the agent's word.
           </p>
-          <ForecastPanel data={data} sector={sector} refresh={tick} />
+          <WitnessPanel data={data} sector={sector} refresh={tick} />
         </section>
 
       </main>

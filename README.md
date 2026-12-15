@@ -23,7 +23,7 @@ Built for the **Long Tail Hackathon — CoinGecko API × Superteam**, AI Agents 
 | **What it does** | An autonomous agent reads two baskets of 12 Solana tokens every hour, scores how unusual their market structure is, and signs every reading on Solana Devnet. |
 | **Who it is for** | Traders and researchers who want a second, structural reading of market risk next to price charts. It is a complementary lens, not a buy or sell trigger. |
 | **CoinGecko** | The only market data source: basket selection, daily history, live prices, DEX reserves and volume. See [How CoinGecko API Is Used](#how-coingecko-api-is-used). |
-| **Solana** | Every reading's SHA-256 goes into a Memo signed by the agent wallet; the browser checks the whole ledger against the chain; visitors sign their own forecasts with Phantom. See [How Solana Is Used](#how-solana-is-used). |
+| **Solana** | Every reading's SHA-256 goes into a Memo signed by the agent wallet; the browser checks the whole ledger against the chain; visitors check a reading themselves and sign as witnesses with Phantom. See [How Solana Is Used](#how-solana-is-used). |
 | **Results so far** | Ecosystem basket: 2 of 3 crashes warned, median 7 days ahead, 3 false alarms out of 6 alerts. Meme basket: 0 of 2 warned, 5 false alarms. Every miss stays on the record. See [Backtest and Results](#backtest-and-results). |
 | **Check it yourself** | `npm run reproduce -- public/data/readings/memes/20261214-191330.json` recomputes a published reading from its published inputs and prints its Solana memo to compare. Works for every reading signed since inputs were published (Dec 14, 2026, 19:13 UTC). |
 
@@ -150,7 +150,7 @@ Every hour the agent runs the same cycle for both baskets: it collects CoinGecko
 |---|---|---|
 | **Data layer** | Collects prices, categories and pool liquidity from CoinGecko; builds daily closes on a common calendar; publishes the inputs of every reading | `scripts/fetch.ts`, `scripts/lib/coingecko.ts`, `scripts/lib/series.ts`, `scripts/lib/liquidity.ts` |
 | **Analysis engine** | Vietoris-Rips persistent homology, persistence landscapes, correlation networks, Forman-Ricci curvature, percentiles, alerts, crashes, backtest, event study | `shared/tda.ts`, `shared/network.ts`, `scripts/lib/analyze.ts` |
-| **Autonomous agent** | Runs the hourly cycle unattended, keeps one instance alive, signs readings, judges visitor forecasts, publishes data, sends alerts | `scripts/agent.ts`, `scripts/lib/forecasts.ts`, `scripts/lib/solana.ts` |
+| **Autonomous agent** | Runs the hourly cycle unattended, keeps one instance alive, signs readings, counts visitor witnesses, publishes data, sends alerts | `scripts/agent.ts`, `scripts/lib/witnesses.ts`, `scripts/lib/solana.ts` |
 | **Verification layer** | SHA-256 of every reading, Solana Memo transactions built without an SDK, in-browser verification of the whole ledger, reproduction script | `shared/wire.ts`, `src/Proof.tsx`, `src/ProofLab.tsx`, `scripts/reproduce.ts` |
 
 ---
@@ -165,7 +165,7 @@ SismoBit is an autonomous agent in the operational sense: it runs on its own eve
 | Whether to rebuild a basket or only refresh its prices | The rules version and the age of the stored history |
 | Whether a basket is Quiet, Tense or Tearing, and whether to raise an alert | The shape score against the 95th percentile and the 7-day cooldown |
 | Whether a past alert was right or a false alarm | Crashes found in the following 14 days |
-| How to judge each visitor forecast | The basket's CoinGecko closes over the next seven days |
+| Which visitor witness signatures count | Only those naming a reading it signed, one per wallet per reading |
 | Whether it can sign, and what to publish | Wallet balance, the reading hash, the Git state |
 | Whether to stop | Another agent instance holding the lock |
 
@@ -604,7 +604,7 @@ Every cycle performs the following operations:
 6. Generates a JSON reading for each basket.
 7. Calculates the SHA-256 hash of each reading.
 8. Records the hash in a Solana Memo transaction.
-9. Searches for visitor forecasts and evaluates those whose windows have ended.
+9. Searches for visitor witness signatures and counts them per reading.
 10. Publishes updated files to GitHub.
 
 If configured, the agent can also send Telegram notifications when a basket enters the Tearing state.
@@ -630,8 +630,8 @@ In short:
 
 - **Agent wallet:** the agent signs a Memo transaction on Solana Devnet for every reading, holding the SHA-256 of the full reading file.
 - **On-chain reads:** the website fetches the agent's Memo history from Solana and checks every published file against it, in the visitor's browser.
-- **Visitor wallets:** visitors connect Phantom and sign their own forecasts as Devnet Memos; the agent reads them back and scores them.
-- **Devnet relay:** the public Devnet RPC limits requests per IP, so on the hosted site forecasts are sent and confirmed through a small Vercel Edge Function, `api/rpc.ts`, which relays only the methods the site uses. The ledger audit still reads Solana directly, so it does not depend on this site; only if the public RPC keeps refusing does it read through the relay, and the page says so. A relayed transaction cannot be altered, because the wallet's signature covers it.
+- **Visitor wallets:** visitors check the latest reading against its memo in their own browser, then sign a Devnet Memo saying so, as witnesses; the agent reads them back and publishes how many independent wallets vouched for each reading.
+- **Devnet relay:** the public Devnet RPC limits requests per IP, so on the hosted site witness signatures are sent and confirmed through a small Vercel Edge Function, `api/rpc.ts`, which relays only the methods the site uses. The ledger audit still reads Solana directly, so it does not depend on this site; only if the public RPC keeps refusing does it read through the relay, and the page says so. A relayed transaction cannot be altered, because the wallet's signature covers it.
 
 Every reading becomes a public, independently verifiable record on Solana Devnet.
 
@@ -684,41 +684,24 @@ Hf4qtAGJkKaEviM5Yimxo5mu2o5QN83GAeXVLF1sw2Q3
 
 The private key is stored locally and must never be committed to the repository.
 
-### Visitor Forecasts
+### Witnesses
 
-Visitors can submit their own forecasts using Phantom on Devnet.
+The agent's readings are signed by the agent. Witnesses add signatures from outside it.
 
-The question is:
+1. The website loads the latest signed reading of the basket, recomputes its SHA-256 in the visitor's browser and compares it with the agent's memo on Solana.
+2. Only if they match, the visitor can sign a Memo from their own Phantom wallet on Devnet:
 
-> Will the basket fall X% or more below today's level at any point in the next 7 days?
+```text
+sismobit:witness|v1|<basket>|<sha256 of the reading file>
+```
 
-The thresholds are:
+3. On every cycle the agent finds these transactions in its own history, keeps the ones that name a reading it signed (one per wallet per reading, the first one counts) and publishes `public/data/witnesses.json`: every witness, and how many independent wallets vouched for each reading.
 
-| Basket | Forecast threshold |
-|---|---:|
-| Solana Meme Tokens | 10% |
-| Solana Ecosystem | 6% |
+A witness says "I checked this file against the chain myself", stamped on Solana with the visitor's own key. It does not judge whether the analysis is right; it makes the record of what was published, and when, rest on more than the agent's word.
 
-Visitors choose:
+Each witness also carries a System transfer of 0 lamports from the visitor to the agent's address. Nothing is moved; it attaches the signature to the agent's address, so the agent finds witnesses in its own transaction history. Simply listing the agent's address is not enough: Phantom rebuilds the transaction when it signs (adding compute-budget instructions) and drops any account that no instruction uses.
 
-- Yes, it tears.
-- No, it holds.
-
-The forecast is signed through a Solana Memo transaction using the visitor's Phantom wallet.
-
-Each forecast also carries a System transfer of 0 lamports from the visitor to the agent's address. Nothing is moved; it attaches the forecast to the agent's address, so the agent finds forecasts in its own transaction history. Simply listing the agent's address is not enough: Phantom rebuilds the transaction when it signs (adding compute-budget instructions) and drops any account that no instruction uses.
-
-Rules:
-
-- One forecast per wallet, per basket, per day.
-- The starting point is the previous day's close.
-- The outcome is evaluated after seven subsequent daily closes.
-- Forecasts use CoinGecko closing prices.
-- SismoBit's own answer to the same question, for the same day, follows a rule fixed before launch: **yes when the shape score is 70 or more**, no otherwise.
-
-Both answers are judged by the same outcome: whether the basket's CoinGecko closes fell by the threshold within the same seven days. The comparison is therefore like for like in what is being predicted. What differs is how the answer is produced: a visitor uses judgment, SismoBit applies a fixed rule that turns an instability level into a yes or no. That rule is not a calibrated price forecast, and the scoreboard should be read as a test of whether the instability level, used naively, answers the question better than people do.
-
-All forecast transactions use Devnet test SOL, not real funds.
+Witness transactions use Devnet test SOL, not real funds.
 
 ---
 
@@ -767,7 +750,7 @@ A hands-on persistent homology laboratory. Visitors can create points representi
 
 ### 8. Proof: change one digit
 
-- **What the agent just did:** the last cycle in five steps (read prices, read pools, measure, sign, check forecasts), each with the CoinGecko endpoint or method it used, links to the signed transactions, and a strip of the last 24 hours.
+- **What the agent just did:** the last cycle in five steps (read prices, read pools, measure, sign, count witnesses), each with the CoinGecko endpoint or method it used, links to the signed transactions, and a strip of the last 24 hours.
 - **Proof lab:** the exact signed reading, editable. Changing one character changes the SHA-256, the browser compares it with the Memo on Solana, and the transaction is broken down byte by byte.
 - **Ledger audit:** the browser checks every record in the ledger against the chain and reports verified records, known incidents and unexplained mismatches separately (see [Historical Record Integrity](#historical-record-integrity)).
 
@@ -775,9 +758,9 @@ A hands-on persistent homology laboratory. Visitors can create points representi
 
 [Screenshot: the whole ledger checked in the browser](docs/ledger-audit.jpg)
 
-### 9. Sign your call
+### 9. Be a witness
 
-Visitors submit their own forecasts with Phantom on Devnet. The page shows recent forecasts and the scoreboard of visitors against SismoBit.
+The browser checks the latest signed reading against Solana; if it matches, visitors sign that they checked it with Phantom on Devnet. The page shows how many independent wallets witnessed the reading and the latest witnesses (see [Witnesses](#witnesses)).
 
 ---
 
@@ -907,7 +890,7 @@ sismobit/
 │       ├── coingecko.ts  CoinGecko API client
 │       ├── config.ts     baskets, selection-rule version, fixed parameters
 │       ├── env.ts        environment variables
-│       ├── forecasts.ts  visitor forecasts and scoreboard
+│       ├── witnesses.ts  visitor witness signatures, counted per reading
 │       ├── liquidity.ts  on-chain DEX liquidity
 │       ├── series.ts     returns, percentiles, price-quality check
 │       ├── solana.ts     keypair, Memo transactions, JSON-RPC
@@ -919,7 +902,7 @@ sismobit/
 │   ├── types.ts          data contracts
 │   └── wire.ts           Base58 and transaction encoding
 ├── src/                  React application
-├── api/rpc.ts            Vercel Edge Function: Devnet relay for sending forecasts
+├── api/rpc.ts            Vercel Edge Function: Devnet relay for sending witness signatures
 ├── docs/                 screenshots and GIFs of the real application
 ├── video/                demo video and the scripts that recorded its narration
 ├── public/data/
@@ -928,7 +911,7 @@ sismobit/
 │   ├── readings/         one JSON file per signed reading
 │   ├── inputs/           daily closes behind each reading, one file per refresh
 │   ├── liquidity.json    basket reserve over time
-│   ├── forecasts.json    visitor forecasts and scoreboard
+│   ├── witnesses.json    visitor witnesses, counted per reading
 │   └── incidents.json    documented integrity incidents
 ├── .env.example
 ├── package.json
@@ -951,7 +934,7 @@ sismobit/
 | `scripts/reproduce.ts` | Recomputes a published reading from its published inputs |
 | `scripts/lib/analyze.ts` | Scores, crashes, backtest, event study, drivers, and projections |
 | `scripts/lib/liquidity.ts` | On-chain DEX liquidity measurements |
-| `scripts/lib/forecasts.ts` | Visitor forecasts and scoreboard |
+| `scripts/lib/witnesses.ts` | Visitor witness signatures, counted per reading |
 | `scripts/lib/solana.ts` | Base58, Memo transactions, and JSON-RPC |
 | `scripts/lib/coingecko.ts` | CoinGecko API client |
 | `shared/tda.ts` | Persistent homology implementation |
@@ -1007,7 +990,7 @@ COINGECKO_API_KEY=your_api_key
 npm test
 ```
 
-The test suite checks mathematical calculations, transaction encoding, network behavior, forecast evaluation, and backtest rules.
+The test suite checks mathematical calculations, transaction encoding, network behavior, witness counting, and backtest rules.
 
 ### Reproduce a Published Reading
 
@@ -1069,7 +1052,7 @@ If the Devnet faucet is rate-limited, the wallet address is printed in the termi
 
 The agent can still calculate and save readings without SOL, but it cannot sign them until the wallet is funded.
 
-To test visitor forecasts with a Phantom wallet that has no Devnet SOL, send some from the agent wallet:
+To test witness signing with a Phantom wallet that has no Devnet SOL, send some from the agent wallet:
 
 ```bash
 npm run fund -- <your-devnet-address> 0.2
@@ -1162,7 +1145,7 @@ These totals exclude SOL.
 
 ### Automated Test Coverage
 
-The project contains 15 groups of automated checks covering the mathematics and application rules.
+The project contains 16 groups of automated checks covering the mathematics and application rules.
 
 Important backtest tests include:
 
@@ -1187,7 +1170,7 @@ Tests verify:
 - Unresolved alerts within the evaluation window.
 - Alerts occurring too early to count as warnings.
 
-Separate tests cover visitor-forecast judging (one per wallet per day, outcome after seven closes) and the date comparison (order of loops never changes the result, splits are reported as ambiguous, the 50% overlap boundary).
+Separate tests cover witness counting (only signed readings, one per wallet per reading, the first one counts), the witness transaction layout (the agent's address stays attached through a 0-lamport transfer) and the date comparison (order of loops never changes the result, splits are reported as ambiguous, the 50% overlap boundary).
 
 **Crash dating**
 
@@ -1251,7 +1234,7 @@ It is a model of relationships between assets, not a complete representation of 
 
 ### Devnet
 
-Signed readings and visitor forecasts use Solana Devnet.
+Signed readings and visitor witnesses use Solana Devnet.
 
 Devnet provides a public test environment for transaction ordering and integrity verification, but it is not Solana Mainnet.
 

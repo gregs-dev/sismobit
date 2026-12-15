@@ -208,40 +208,24 @@ export function stateOf(score: number | null): State {
   return 'tearing';
 }
 
-export interface ForecastQuestion {
-  sector: string;
-  name: string;
-  /** Drop from the starting level that makes the answer "yes", 0 to 1. */
-  drop: number;
-  days: number;
-  tenseScore: number;
-}
-
-export interface Forecast {
+/** A visitor's signed statement that they checked one reading against its memo on Solana. */
+export interface Witness {
   signature: string;
   wallet: string;
   sector: string;
-  call: 'yes' | 'no';
+  /** SHA-256 of the reading file the visitor checked. */
+  hash: string;
+  /** When the witness was signed. */
   at: string;
-  /** UTC date whose close is the starting level. */
-  startDate: string;
-  resolvesOn: string;
-  sismobitCall: 'yes' | 'no' | null;
-  /** What happened, once the window has closed. */
-  outcome: 'yes' | 'no' | null;
-  /** Lowest basket level in the window relative to the start, once known. */
-  worst: number | null;
+  /** The reading it vouches for: its time and published file. */
+  readingAt: string;
+  file: string;
 }
 
-export interface Tally {
-  right: number;
-  total: number;
-}
-
-export interface ForecastData {
+export interface WitnessData {
   generatedAt: string;
-  questions: ForecastQuestion[];
-  forecasts: Forecast[];
-  crowd: Tally;
-  sismobit: Tally;
+  witnesses: Witness[];
+  /** Witnesses per reading hash. */
+  byHash: Record<string, number>;
+  wallets: number;
 }

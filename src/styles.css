@@ -1557,7 +1557,7 @@ mark {
   margin-left: auto;
 }
 
-/* Forecast */
+/* Witness: check a reading and sign that you did */
 .fc {
   margin-top: 44px;
   display: grid;
@@ -1604,7 +1604,14 @@ mark {
 }
 
 .fc-row {
-  grid-template-columns: 100px minmax(0, 1fr) 60px 130px 70px;
+  grid-template-columns: 100px minmax(0, 0.8fr) minmax(0, 1.4fr) 80px 70px;
+}
+
+.fc-hash {
+  margin: 4px 0 0;
+  font-size: 12px;
+  opacity: 0.7;
+  overflow-wrap: anywhere;
 }
 
 /* Footer */

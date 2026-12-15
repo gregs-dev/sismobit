@@ -54,30 +54,34 @@ const msg2 = joinParts(memoMessageParts(new Uint8Array(32), new Uint8Array(32), 
 assert.equal(msg2.length, 3 + 1 + 64 + 32 + 5 + 3, 'memo message length');
 assert.deepEqual([...msg2.slice(0, 4)], [1, 0, 1, 2], 'header and account count');
 
-// 8. Forecasts are judged against the basket's closes in the window.
-const { judgeForecasts } = await import('./lib/forecasts.ts');
-const mkDays = (levels: number[], scores: number[]) =>
-  levels.map((index, k) => ({
-    date: new Date(Date.UTC(2026, 10, 1 + k)).toISOString().slice(0, 10),
-    index,
-    score: scores[k] ?? null,
-    l1: null, volScore: null, loops: [], drivers: [],
-  }));
-// Nov 1 close = 1.00; the basket then slides 12% within the week.
-const sector = { id: 'memes', name: 'Memes', days: mkDays([1, 0.98, 0.95, 0.9, 0.88, 0.92, 0.95, 0.97, 1], [80]) } as never;
-const t = (d: string) => Date.parse(`${d}T12:00:00Z`) / 1000;
-const judged = judgeForecasts(
-  {
-    a: { wallet: 'W1', memo: 'sismobit:forecast|v1|memes|yes', blockTime: t('2026-11-02') },
-    b: { wallet: 'W2', memo: 'sismobit:forecast|v1|memes|no', blockTime: t('2026-11-02') },
-    c: { wallet: 'W1', memo: 'sismobit:forecast|v1|memes|no', blockTime: t('2026-11-02') + 60 },
-  },
-  [sector],
-);
-assert.equal(judged.forecasts.length, 2, 'one forecast per wallet per day');
-assert.ok(judged.forecasts.every((f) => f.outcome === 'yes'), 'a 12% slide beats the 10% question');
-assert.deepEqual(judged.crowd, { right: 1, total: 2 });
-assert.deepEqual(judged.sismobit, { right: 2, total: 2 }, 'score 80 means SismoBit said yes');
+// 8. Witnesses: only signed readings count, one per wallet per reading, first one wins.
+const { countWitnesses } = await import('./lib/witnesses.ts');
+{
+  const h1 = 'a'.repeat(64);
+  const h2 = 'b'.repeat(64);
+  const ledger = [
+    { sector: 'memes', at: '2026-12-15T01:00:00Z', score: 20, state: 'quiet', alert: false, hash: h1, file: 'data/readings/memes/1.json', signature: 'S1' },
+    { sector: 'memes', at: '2026-12-15T02:00:00Z', score: 21, state: 'quiet', alert: false, hash: h2, file: 'data/readings/memes/2.json', signature: null },
+  ] as never;
+  const w = (wallet: string, memo: string, t: number) => ({ wallet, memo, blockTime: t });
+  const out = countWitnesses(
+    {
+      a: w('W1', `sismobit:witness|v1|memes|${h1}`, 100),
+      b: w('W1', `sismobit:witness|v1|memes|${h1}`, 200), // same wallet, same reading: ignored
+      c: w('W2', `sismobit:witness|v1|memes|${h1}`, 300),
+      d: w('W3', `sismobit:witness|v1|memes|${h2}`, 400), // reading never signed: ignored
+      e: w('W4', `sismobit:witness|v1|ecosystem|${h1}`, 500), // wrong basket for that hash: ignored
+      f: w('W5', 'sismobit:witness|v1|memes|nothex', 600),
+      g: null,
+    },
+    ledger,
+  );
+  assert.equal(out.witnesses.length, 2, 'two valid witnesses');
+  assert.equal(out.byHash[h1], 2);
+  assert.equal(out.wallets, 2);
+  assert.equal(out.witnesses[0].wallet, 'W2', 'newest first');
+  assert.equal(out.witnesses[1].signature, 'a', 'the first signature of a wallet counts');
+}
 
 // 9. Token network: links, Forman-Ricci curvature and the token map.
 const { correlationMatrix, thresholdEdges, formanRicci, meanCurvature, tokenMap } = await import('../shared/network.ts');
@@ -251,13 +255,13 @@ assert.equal(loopDiff([loopAt([1, 2, 3, 4], 0, 1)], [loopAt([1, 2, 5, 6], 0, 1)]
 const { lag1Autocorrelation } = await import('./lib/series.ts');
 assert.ok(lag1Autocorrelation(Array.from({ length: 100 }, (_, i) => (i % 2 ? 0.2 : -0.2))) < -0.9, 'zig-zag is caught');
 assert.ok(Math.abs(lag1Autocorrelation(Array.from({ length: 300 }, () => g2() * 0.05))) < 0.2, 'random walk passes');
-// 16. A forecast stays attached to the agent's address even after a wallet rebuilds it:
+// 16. A witness stays attached to the agent's address even after a wallet rebuilds it:
 // the agent is used by a 0-lamport System transfer, not merely listed (wallets drop unused accounts).
 {
   const { base58Decode: dec, MEMO_PROGRAM: MEMO } = await import('../shared/wire.ts');
   const payer = new Uint8Array(32).fill(7);
   const agent = new Uint8Array(32).fill(9);
-  const m = joinParts(memoMessageParts(payer, new Uint8Array(32).fill(5), 'sismobit:forecast|v1|memes|no', [agent]));
+  const m = joinParts(memoMessageParts(payer, new Uint8Array(32).fill(5), 'sismobit:witness|v1|memes|' + 'c'.repeat(64), [agent]));
   // Parse the legacy message back.
   let o = 0;
   const header = [...m.slice(0, 3)]; o = 3;
@@ -282,7 +286,7 @@ assert.ok(Math.abs(lag1Autocorrelation(Array.from({ length: 300 }, () => g2() * 
   assert.deepEqual([ixs[0].program, ...ixs[0].accounts], [2, 0, 1], 'transfer from the payer to the agent');
   assert.deepEqual([...ixs[0].data], [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 'System Transfer of 0 lamports');
   assert.deepEqual([ixs[1].program, ...ixs[1].accounts], [3, 0], 'memo signed by the payer');
-  assert.equal(new TextDecoder().decode(ixs[1].data), 'sismobit:forecast|v1|memes|no');
+  assert.equal(new TextDecoder().decode(ixs[1].data), 'sismobit:witness|v1|memes|' + 'c'.repeat(64));
   // Without watchers the agent's own memo keeps its original layout.
   assert.deepEqual([...joinParts(memoMessageParts(payer, payer, 'x')).slice(0, 4)], [1, 0, 1, 2]);
 }

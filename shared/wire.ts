@@ -66,7 +66,7 @@ export interface MessagePart {
  *
  * `watchers` are accounts the transaction must stay attached to, so it shows up
  * when anyone queries those addresses: that is how the agent finds visitors'
- * forecasts. Each watcher gets a System transfer of 0 lamports from the payer.
+ * witness signatures. Each watcher gets a System transfer of 0 lamports from the payer.
  * Merely listing an account is not enough: wallets such as Phantom rebuild the
  * transaction when they sign (adding compute-budget instructions) and drop any
  * account no instruction uses. A 0-lamport transfer uses it and moves nothing.
