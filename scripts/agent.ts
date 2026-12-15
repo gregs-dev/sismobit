@@ -9,7 +9,7 @@
 
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { env, requireCoingeckoKey } from './lib/env.ts';
 import { BASKET_VERSION, METHOD, SECTORS } from './lib/config.ts';
 import { marketsByIds } from './lib/coingecko.ts';
@@ -46,7 +46,10 @@ async function loadRaw(sectorId: string): Promise<RawSector> {
     return raw;
   }
   // Same rules: keep the tokens, refresh their daily closes once they are old.
-  if (Date.now() - statSync(path).mtimeMs < RAW_MAX_AGE_H * 3600e3) return stored;
+  // Age from the fetch time stored in the file, not the file's modification time: a fresh Git
+  // checkout (as on GitHub Actions) gives every file a new mtime and would hide stale data.
+  const fetched = Date.parse(stored.fetchedAt);
+  if (Number.isFinite(fetched) && Date.now() - fetched < RAW_MAX_AGE_H * 3600e3) return stored;
   log(`Refreshing daily closes for the ${sectorId} basket (same ${stored.coins.length} tokens)`);
   const raw = await refreshSector(stored);
   writeFileSync(path, JSON.stringify(raw));

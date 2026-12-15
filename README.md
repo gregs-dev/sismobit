@@ -4,7 +4,7 @@
 
 An autonomous agent studies the geometry of Solana token markets, looking for structural changes that may precede major price declines. Every reading is timestamped and hashed, and the agent signs it on Solana Devnet. The few readings that could not be signed, and the historical integrity incidents, stay disclosed in the public ledger, so the research history can be verified independently, gaps included.
 
-[Live application](https://sismobit.vercel.app) · [GitHub repository](https://github.com/gregs-dev/sismobit) · [Demo video](video/SismoBit-demo.mp4)
+[Live application](https://sismobit.vercel.app) · [GitHub repository](https://github.com/gregs-dev/sismobit) · [Demo video (YouTube)](https://youtu.be/uwhx6JvckB8)
 
 ![SismoBit live reading: the 40-day point cloud, the shape score and the token network of the Solana meme basket](docs/live-reading.jpg)
 
