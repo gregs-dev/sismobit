@@ -16,7 +16,7 @@ export function callCount(): number {
   return calls;
 }
 
-export async function cg<T>(path: string, params: Record<string, string | number> = {}): Promise<T> {
+async function cg<T>(path: string, params: Record<string, string | number> = {}): Promise<T> {
   const url = new URL(BASE + path);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
 

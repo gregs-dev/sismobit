@@ -43,6 +43,7 @@ export function Proof({ data, refresh }: { data: SismoData | null; refresh: numb
   const [audit, setAudit] = useState<Row[] | null>(null);
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [chainError, setChainError] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -60,7 +61,11 @@ export function Proof({ data, refresh }: { data: SismoData | null; refresh: numb
         memos = await chainMemos(data.agent.rpc, data.agent.address, 1000);
         if (alive) setChainError(false);
       } catch {
-        if (alive) setChainError(true);
+        if (alive) {
+          setChainError(true);
+          // The public Devnet RPC limits requests per IP; try again in half a minute.
+          setTimeout(() => alive && setRetry((n) => n + 1), 30_000);
+        }
         return;
       }
       const bySig = new Map(memos.map((m) => [m.signature, m.memo]));
@@ -92,7 +97,7 @@ export function Proof({ data, refresh }: { data: SismoData | null; refresh: numb
     return () => {
       alive = false;
     };
-  }, [data, refresh]);
+  }, [data, refresh, retry]);
 
   const count = (st: Status) => audit?.filter((r) => r.status === st).length ?? 0;
   const knownRows = audit?.filter((r) => r.status === 'incident') ?? [];
@@ -179,7 +184,7 @@ export function Proof({ data, refresh }: { data: SismoData | null; refresh: numb
           <a href={explorerAddr(data.agent.address)} target="_blank" rel="noreferrer">
             {data.agent.address}
           </a>
-          {chainError && ' (the Solana RPC did not answer; retrying on the next refresh)'}
+          {chainError && ' (the public Solana Devnet RPC is busy right now; checking again in 30 seconds)'}
         </p>
       )}
     </>

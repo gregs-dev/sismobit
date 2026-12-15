@@ -1085,7 +1085,8 @@ All available variables are documented in `.env.example`.
 |---|---|
 | `COINGECKO_API_KEY` | CoinGecko API key |
 | `COINGECKO_PLAN` | `demo` by default, or `pro` for a paid plan |
-| `SOLANA_RPC_URL` | Solana RPC endpoint; defaults to Devnet |
+| `SOLANA_RPC_URL` | Solana RPC the agent signs through; defaults to public Devnet. May be a private Devnet RPC with a key: it is never published |
+| `PUBLIC_SOLANA_RPC_URL` | Solana RPC the website uses to check the chain; published in `sismobit.json`, so it must be keyless (public Devnet by default) |
 | `AGENT_INTERVAL_MINUTES` | Time between agent cycles |
 | `TELEGRAM_BOT_TOKEN` | Optional Telegram bot token |
 | `TELEGRAM_CHAT_ID` | Optional Telegram destination |
@@ -1202,6 +1203,8 @@ The two known incidents have a precise cause. While the agent was being updated,
 A third record has the same cause, found later: agent processes started before the update were still running with older code. At 16:34 UTC two of them signed a meme reading in the same second; the file on the site matches the other signature, which verifies. Between 16:34 and 17:03 UTC these old copies also published readings built with older basket rules.
 
 The fixes: file names include seconds, and the agent takes a lock (`.agent.lock`, holding its process id) and refuses to start while another copy is running.
+
+Two later cycles, at 23:02 UTC on December 14 and 00:48 UTC on December 15, produced readings that are in the ledger but **not signed**. The most likely cause: at that time the public Devnet RPC was refusing requests from the agent's network (HTTP 429, "Connection rate limits exceeded", seen from the same connection), partly because open copies of the website were re-checking the whole ledger every minute from the same connection. Both readings stay published and marked as unsigned; they were not signed afterwards, because a late signature would not prove when the reading was made. Since then the agent retries rate-limited RPC calls with growing pauses, the website checks the chain once per new reading instead of every minute, and a busy RPC is reported as busy rather than as records missing from the chain.
 
 These three records stay in the ledger for transparency. They are listed in `public/data/incidents.json`, identified by transaction signature, so any change to that list is visible in the Git history. The website labels them "Known incident" in amber, with the explanation and links to both transactions. The red "Mismatch" label is reserved for differences without an explanation; there are none.
 

@@ -2209,3 +2209,219 @@ mark {
   margin-top: 14px;
   align-self: flex-start;
 }
+
+/* Today's shape score, worked out line by line */
+.calc {
+  margin-top: 28px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 14px;
+  font-size: 14px;
+}
+.calc-line {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: baseline;
+  opacity: 0;
+  transform: translateY(6px);
+}
+.card.in .calc-line {
+  animation: calc-in 0.5s ease forwards;
+  animation-delay: var(--d);
+}
+@keyframes calc-in {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.calc-label,
+.calc-formula,
+.calc-bars-row {
+  grid-template-columns: 1fr;
+}
+.calc-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mute);
+}
+.calc-formula {
+  font-family: var(--mono);
+  font-size: 18px;
+  font-weight: 400;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(17, 17, 17, 0.04);
+}
+.calc-what {
+  color: var(--mute);
+  font-weight: 500;
+}
+.calc-expr {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--mute);
+  overflow-wrap: anywhere;
+}
+.calc-val {
+  font-family: var(--mono);
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+.sci sup {
+  font-size: 0.7em;
+  margin-left: 1px;
+}
+.calc-total {
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+.calc-total .calc-what {
+  color: var(--fg);
+  font-weight: 700;
+}
+.calc-score .calc-val b {
+  font-family: inherit;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--lime);
+}
+.calc-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 96px;
+}
+.calc-bars i {
+  flex: 1;
+  border-radius: 2px 2px 0 0;
+  background: rgba(17, 17, 17, 0.12);
+  transform-origin: bottom;
+  transform: scaleY(0);
+}
+.calc-bars i.on {
+  background: var(--lime);
+}
+.card.in .calc-bars i {
+  animation: calc-bar 0.5s ease forwards;
+  animation-delay: calc(var(--d) + var(--i) * 18ms);
+}
+@keyframes calc-bar {
+  to {
+    transform: scaleY(1);
+  }
+}
+.calc-note {
+  font-size: 12px;
+  color: var(--mute);
+}
+@media (max-width: 560px) {
+  .calc-line {
+    grid-template-columns: 1fr auto;
+  }
+  .calc-line .calc-expr {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .calc-formula {
+    font-size: 15px;
+  }
+  .calc-label,
+  .calc-formula,
+  .calc-bars-row,
+  .calc-state-row {
+    grid-template-columns: 1fr;
+  }
+  .calc-track-scale {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .calc-line,
+  .calc-bars i {
+    opacity: 1;
+    transform: none;
+    animation: none !important;
+  }
+}
+.calc-state-row {
+  grid-template-columns: 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+.calc-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: 70fr 25fr 5fr;
+  height: 34px;
+  border-radius: 10px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+}
+.calc-track .z {
+  display: flex;
+  align-items: center;
+  padding-left: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.calc-track .quiet {
+  background: rgba(17, 17, 17, 0.05);
+}
+.calc-track .tense {
+  background: rgba(17, 17, 17, 0.12);
+}
+.calc-track .tearing {
+  background: var(--ink);
+  color: transparent;
+}
+.calc-pin {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--lime);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.card.in .calc-pin {
+  animation: calc-pin 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  animation-delay: var(--d);
+}
+@keyframes calc-pin {
+  to {
+    left: var(--x);
+  }
+}
+.calc-track-scale {
+  position: relative;
+  height: 14px;
+  font-size: 11px;
+  color: var(--mute);
+}
+.calc-track-scale span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.calc-track-scale span:first-child {
+  transform: none;
+}
+.calc-track-scale span:last-child {
+  transform: translateX(-100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .calc-pin {
+    left: var(--x);
+    animation: none !important;
+  }
+}

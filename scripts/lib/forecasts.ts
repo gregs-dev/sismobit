@@ -21,7 +21,7 @@ export interface Seen {
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const addDays = (d: string, n: number) => day(Date.parse(`${d}T00:00:00Z`) + n * 864e5);
 
-export function forecastQuestions(sectors: SectorOutput[]): ForecastQuestion[] {
+function forecastQuestions(sectors: SectorOutput[]): ForecastQuestion[] {
   return sectors.map((s) => {
     const cfg = SECTORS.find((c) => c.id === s.id);
     return {

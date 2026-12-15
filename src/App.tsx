@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, useRef } from 'react';
 import type { SectorOutput, SismoData } from '../shared/types.ts';
 import { CloudCanvas } from './CloudCanvas.tsx';
 import { Chart } from './Chart.tsx';
@@ -9,7 +9,7 @@ import { ForecastPanel } from './Forecast.tsx';
 import { NetMap } from './NetMap.tsx';
 import { AgentLog, CrashStory, pickCrash } from './Story.tsx';
 import { ComparePanel } from './Compare.tsx';
-import { Drivers, EventChart, LiquidityView, eventSentence, fmtUsd } from './Extra.tsx';
+import { Drivers, EventChart, LiquidityView, ScoreWorkings, eventSentence, fmtUsd } from './Extra.tsx';
 import { ago, fmtDate, fmtPct, fmtScore, loadData, scoreAt } from './lib.ts';
 
 function Logo() {
@@ -102,15 +102,21 @@ export function App() {
   const [pinned, setPinned] = useState<number | null>(null);
   useEffect(() => setPinned(null), [sectorId]);
   const [tick, setTick] = useState(0);
+  const lastAt = useRef<string | null>(null);
 
   useEffect(() => {
     let alive = true;
     const pull = async () => {
       const d = await loadData();
       if (!alive) return;
-      if (d) setData(d);
       setLoaded(true);
-      setTick((t) => t + 1);
+      // Only a new reading changes the data; re-checking the chain every minute would hit
+      // the public Devnet RPC's per-IP limit for nothing.
+      if (d && d.generatedAt !== lastAt.current) {
+        lastAt.current = d.generatedAt;
+        setData(d);
+        setTick((t) => t + 1);
+      }
     };
     pull();
     const id = setInterval(pull, 60_000);
@@ -566,6 +572,7 @@ export function App() {
                 <h3 className="card-title">Pulling the shape apart</h3>
                 <p className="card-sub">Share of today's loops explained by each token.</p>
                 <Drivers sector={sector} />
+                <ScoreWorkings sector={sector} />
               </div>
               <div className="card reveal d1">
                 <h3 className="card-title">On-chain liquidity</h3>

@@ -170,3 +170,106 @@ export function eventSentence(es: EventStudy): string {
   const dir = diff >= 0 ? 'above' : 'below';
   return `In the two weeks before ${es.crashes === 1 ? 'the crash' : `the ${es.crashes} crashes`}, the score averaged ${fmtScore(es.preMean)}, ${Math.abs(Math.round(diff))} points ${dir} its usual ${fmtScore(es.baseline)}. Random days reach a gap that large ${Math.round(es.chance * 100)}% of the time. With ${es.crashes} crash${es.crashes === 1 ? '' : 'es'}, this is exploratory evidence, not a significance test and not proof that the score predicts.`;
 }
+
+/** A number in scientific notation, e.g. 4.03 × 10⁻⁵, as text and a superscript (no stray text nodes). */
+function Sci({ v, digits = 2 }: { v: number; digits?: number }) {
+  if (!Number.isFinite(v) || v === 0) return <span>0</span>;
+  const e = Math.floor(Math.log10(Math.abs(v)));
+  return (
+    <span className="sci">
+      <span>{`${(v / 10 ** e).toFixed(digits)} × 10`}</span>
+      <sup>{String(e)}</sup>
+    </span>
+  );
+}
+
+/**
+ * Today's shape score, worked out line by line from the published numbers: each stored loop's
+ * (death − birth)² / 4, the rest of the loops, the L1 norm, then its rank among the basket's past days.
+ */
+export function ScoreWorkings({ sector }: { sector: SectorOutput }) {
+  const live = sector.live;
+  const past = sector.days.map((d) => d.l1).filter((x): x is number => x !== null && Number.isFinite(x));
+  if (live.l1 === null || !past.length) return null;
+  const loops = [...live.loops].sort((a, b) => b.death - b.birth - (a.death - a.birth));
+  const terms = loops.map((l) => ((l.death - l.birth) ** 2) / 4);
+  const rest = Math.max(0, live.l1 - terms.reduce((t, x) => t + x, 0));
+  const atOrBelow = past.filter((x) => x <= live.l1!).length;
+
+  // Past L1 values, sorted, in 48 buckets: the share at or below today shows as the lime part.
+  const sorted = [...past].sort((a, b) => a - b);
+  const B = 48;
+  const bars = Array.from({ length: B }, (_, i) => sorted[Math.min(sorted.length - 1, Math.floor(((i + 0.5) / B) * sorted.length))]);
+  const lo = Math.log(sorted[0]);
+  const hi = Math.log(sorted[sorted.length - 1]);
+  const h = (v: number) => 12 + (88 * (Math.log(v) - lo)) / Math.max(1e-9, hi - lo);
+
+  let step = 0;
+  const line = (cls = '') => ({ className: `calc-line ${cls}`.trim(), style: { ['--d' as string]: `${0.25 + 0.45 * step++}s` } });
+
+  return (
+    <div className="calc" key={sector.id}>
+      <div {...line('calc-label')}>
+        <span>How today's shape score is worked out</span>
+      </div>
+      <div {...line('calc-formula')}>
+        <span>{'L1 = Σ (death − birth)² / 4'}</span>
+      </div>
+      {loops.map((l, k) => (
+        <div {...line()} key={k}>
+          <span className="calc-what">{`Loop ${k + 1}`}</span>
+          <span className="calc-expr">{`(${l.death.toFixed(4)} − ${l.birth.toFixed(4)})² / 4`}</span>
+          <span className="calc-val">
+            <Sci v={terms[k]} />
+          </span>
+        </div>
+      ))}
+      <div {...line()}>
+        <span className="calc-what">Smaller loops</span>
+        <span className="calc-expr">every other H1 pair</span>
+        <span className="calc-val">
+          <span>+ </span>
+          <Sci v={rest} />
+        </span>
+      </div>
+      <div {...line('calc-total')}>
+        <span className="calc-what">L1 today</span>
+        <span className="calc-expr" />
+        <span className="calc-val">
+          <Sci v={live.l1} />
+        </span>
+      </div>
+      <div {...line('calc-bars-row')}>
+        <div className="calc-bars" aria-hidden="true">
+          {bars.map((v, i) => (
+            <i key={i} className={v <= live.l1! ? 'on' : ''} style={{ height: `${h(v)}%`, ['--i' as string]: String(i) }} />
+          ))}
+        </div>
+        <span className="calc-note">{`Past ${past.length} days of L1, sorted`}</span>
+      </div>
+      <div {...line('calc-total calc-score')}>
+        <span className="calc-what">Shape score</span>
+        <span className="calc-expr">{`${atOrBelow} of ${past.length} past days at or below today`}</span>
+        <span className="calc-val">
+          <b>{fmtScore(live.score)}</b>
+        </span>
+      </div>
+      {live.score !== null && (
+        <div {...line('calc-state-row')}>
+          <div className="calc-track" aria-hidden="true">
+            <span className="z quiet">Quiet</span>
+            <span className="z tense">Tense</span>
+            <span className="z tearing">Tearing</span>
+            <i className="calc-pin" style={{ ['--x' as string]: `${Math.max(0, Math.min(100, live.score))}%` }} />
+          </div>
+          <div className="calc-track-scale" aria-hidden="true">
+            <span>0</span>
+            <span style={{ left: '70%' }}>70</span>
+            <span style={{ left: '100%' }}>alert at 95</span>
+          </div>
+          <span className="calc-note">{`State: ${live.score >= 95 ? 'Tearing, the alert line is crossed' : live.score >= 70 ? 'Tense, 70 or more' : 'Quiet, below 70'}. Lines fixed before launch.`}</span>
+        </div>
+      )}
+    </div>
+  );
+}

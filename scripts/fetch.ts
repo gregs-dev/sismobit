@@ -123,7 +123,7 @@ export async function refreshSector(raw: RawSector): Promise<RawSector> {
   return { ...raw, fetchedAt: new Date().toISOString(), plan: env.coingeckoPlan, coins };
 }
 
-export async function fetchAll(): Promise<void> {
+async function fetchAll(): Promise<void> {
   mkdirSync('data/raw', { recursive: true });
   const known = new Set((await categoryList()).map((c) => c.category_id));
   for (const s of SECTORS) {

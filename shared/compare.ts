@@ -32,7 +32,7 @@ export function linkDiff(a: [number, number][], b: [number, number][]) {
 export const daysOf = (l: Loop) => new Set(l.edges.flat());
 
 /** Share of days two loops have in common: |A and B| / |A or B|, 0 to 1. */
-export function jaccard(a: Set<number>, b: Set<number>): number {
+function jaccard(a: Set<number>, b: Set<number>): number {
   let inter = 0;
   for (const x of a) if (b.has(x)) inter++;
   const union = a.size + b.size - inter;
@@ -40,7 +40,7 @@ export function jaccard(a: Set<number>, b: Set<number>): number {
 }
 
 /** Two loops count as the same loop when they share at least half of their days. */
-export const SAME_LOOP = 0.5;
+const SAME_LOOP = 0.5;
 
 export interface LoopMatch {
   /** One loop at A and one at B, and nothing else close: the same loop, still alive. */

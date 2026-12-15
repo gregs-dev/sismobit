@@ -48,14 +48,29 @@ export function createKeypair(): Keypair {
 }
 
 export async function rpc<T>(url: string, method: string, params: unknown[] = []): Promise<T> {
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-  });
-  const body = (await res.json()) as { result?: T; error?: { message: string } };
-  if (body.error) throw new Error(`${method}: ${body.error.message}`);
-  return body.result as T;
+  // The public Devnet RPC limits requests per IP and answers "rate limit" / 429 when busy.
+  // Back off and retry instead of leaving a reading unsigned. Sending the same signed
+  // transaction twice is harmless: the network keeps one.
+  for (let attempt = 1; ; attempt++) {
+    let body: { result?: T; error?: { message: string } } = {};
+    let status = 0;
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      });
+      status = res.status;
+      body = (await res.json().catch(() => ({}))) as typeof body;
+    } catch (e) {
+      body = { error: { message: e instanceof Error ? e.message : String(e) } };
+    }
+    if (!body.error && 'result' in body) return body.result as T;
+    const msg = body.error?.message ?? `HTTP ${status}`;
+    const busy = status === 429 || /rate limit|too many requests|fetch failed|ECONNRESET|ETIMEDOUT/i.test(msg);
+    if (!busy || attempt >= 5) throw new Error(`${method}: ${msg}`);
+    await new Promise((r) => setTimeout(r, 5000 * 2 ** (attempt - 1)));
+  }
 }
 
 export async function getBalance(url: string, address: string): Promise<number> {

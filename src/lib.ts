@@ -94,28 +94,53 @@ export interface ChainMemo {
 }
 
 /** Reads the agent's recent memos straight from Solana. */
-export async function chainMemos(rpc: string, address: string, limit = 100): Promise<ChainMemo[]> {
-  const res = await fetch(rpc, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'getSignaturesForAddress',
-      params: [address, { limit, commitment: 'confirmed' }],
-    }),
-  });
-  const body = (await res.json()) as {
-    result?: { signature: string; memo: string | null; blockTime: number | null; err: unknown }[];
-  };
-  return (body.result ?? [])
-    .filter((r) => r.memo && !r.err)
-    .map((r) => ({
-      signature: r.signature,
-      // The RPC prefixes memos with their length, e.g. "[142] sismobit:v1|...".
-      memo: (r.memo as string).replace(/^\[\d+\]\s*/, ''),
-      blockTime: r.blockTime,
-    }));
+let memoCache: { key: string; at: number; p: Promise<ChainMemo[]> } | null = null;
+
+/**
+ * The agent's memos on Solana, newest first. One request serves every part of the page for a minute,
+ * and a rate-limited answer is retried, then reported as an error: never as "nothing on chain".
+ */
+export async function chainMemos(rpc: string, address: string, limit = 1000): Promise<ChainMemo[]> {
+  const key = `${rpc}|${address}`;
+  if (!memoCache || memoCache.key !== key || Date.now() - memoCache.at > 60_000) {
+    const p = fetchMemos(rpc, address);
+    memoCache = { key, at: Date.now(), p };
+    p.catch(() => {
+      if (memoCache?.p === p) memoCache = null;
+    });
+  }
+  return (await memoCache.p).slice(0, limit);
+}
+
+async function fetchMemos(rpc: string, address: string): Promise<ChainMemo[]> {
+  for (let attempt = 1; ; attempt++) {
+    const res = await fetch(rpc, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'getSignaturesForAddress',
+        params: [address, { limit: 1000, commitment: 'confirmed' }],
+      }),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      result?: { signature: string; memo: string | null; blockTime: number | null; err: unknown }[];
+      error?: { message: string };
+    };
+    if (body.result) {
+      return body.result
+        .filter((r) => r.memo && !r.err)
+        .map((r) => ({
+          signature: r.signature,
+          // The RPC prefixes memos with their length, e.g. "[142] sismobit:v1|...".
+          memo: (r.memo as string).replace(/^\[\d+\]\s*/, ''),
+          blockTime: r.blockTime,
+        }));
+    }
+    if (attempt >= 4) throw new Error(body.error?.message ?? `Solana RPC answered ${res.status}`);
+    await new Promise((r) => setTimeout(r, attempt * 3000));
+  }
 }
 
 export const explorerTx = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;

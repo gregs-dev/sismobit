@@ -160,7 +160,7 @@ async function cycle(): Promise<void> {
       volWindow: METHOD.volWindow,
       linkCorrelation: METHOD.linkCorrelation,
     },
-    agent: { address: kp?.address ?? null, cluster: 'devnet', rpc: env.solanaRpc, intervalMinutes: env.intervalMinutes },
+    agent: { address: kp?.address ?? null, cluster: 'devnet', rpc: env.publicRpc, intervalMinutes: env.intervalMinutes },
     sectors,
   };
   mkdirSync('public/data', { recursive: true });

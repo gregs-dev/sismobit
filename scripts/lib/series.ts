@@ -18,9 +18,9 @@ export interface RawSector {
   coins: CoinHistory[];
 }
 
-export const utcDate = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+const utcDate = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
-export function todayUtc(): string {
+function todayUtc(): string {
   return utcDate(Date.now());
 }
 
