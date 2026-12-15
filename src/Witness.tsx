@@ -321,7 +321,16 @@ export function WitnessPanel({ data, sector, refresh }: Props) {
             <span>{check === 'none' ? "Waiting for the agent's first signed reading." : 'Loading the latest signed reading...'}</span>
           )}
         </p>
-        {reading && <p className="mono fc-hash">{`sha256 ${reading.hash}`}</p>}
+        {reading && (
+          <p className="fc-hash">
+            <a className="mono" href={explorerTx(reading.signature!)} target="_blank" rel="noreferrer" title={reading.hash}>
+              {`sha256 ${reading.hash.slice(0, 8)}…${reading.hash.slice(-8)}`}
+            </a>
+            <span>{' is the fingerprint of this reading, also written in the agent\'s memo on Solana (open it to compare). Change one digit of the file and the whole fingerprint changes: '}</span>
+            <a href="#prooflab">try it</a>
+            <span>.</span>
+          </p>
+        )}
         <p className="plab-note">{checkText[check]}</p>
         <div className="fc-buttons">
           <button className="btn solid" disabled={busy || check !== 'verified' || done === reading?.hash} onClick={send}>
@@ -361,7 +370,13 @@ export function WitnessPanel({ data, sector, refresh }: Props) {
             <div className="big-number" style={{ fontSize: 'clamp(48px, 5vw, 84px)' }}>
               {String(wd?.witnesses.length ?? 0)}
             </div>
-            <div className="plab-note">{`from ${wd?.wallets ?? 0} wallets, across ${Object.keys(wd?.byHash ?? {}).length} readings`}</div>
+            <div className="plab-note">
+              {(() => {
+                const n = wd?.wallets ?? 0;
+                const r = Object.keys(wd?.byHash ?? {}).length;
+                return `from ${n} wallet${n === 1 ? '' : 's'}, across ${r} reading${r === 1 ? '' : 's'}`;
+              })()}
+            </div>
           </div>
         </div>
         <div className="ledger" style={{ marginTop: 28 }}>
@@ -371,7 +386,6 @@ export function WitnessPanel({ data, sector, refresh }: Props) {
               <span className="mono">{short(w.wallet)}</span>
               <span>{data?.sectors.find((s) => s.id === w.sector)?.name ?? w.sector}</span>
               <span>{`reading of ${fmtDate(w.readingAt)}, ${fmtTime(w.readingAt)}`}</span>
-              <span className="mono">{w.hash.slice(0, 8)}</span>
               <a className="badge ok" href={explorerTx(w.signature)} target="_blank" rel="noreferrer">
                 Signed
               </a>

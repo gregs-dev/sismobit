@@ -747,6 +747,7 @@ export function App() {
             <AgentLog data={data} refresh={tick} />
           </div>
           <div className="card reveal">
+            <div id="prooflab" />
             <ProofLab data={data} />
           </div>
           <div className="card reveal">

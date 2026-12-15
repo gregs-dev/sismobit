@@ -198,7 +198,9 @@ function useClock(until: number, restart: unknown): [React.RefObject<HTMLDivElem
     }
     let raf = 0;
     let start = 0;
-    const tick = (now: number) => {
+    // performance.now() rather than the frame timestamp, so a recorded (fake) clock drives it too.
+    const tick = () => {
+      const now = performance.now();
       if (!start) start = now;
       const dt = now - start;
       setT(Math.min(dt, until));

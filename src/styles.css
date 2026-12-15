@@ -1604,14 +1604,32 @@ mark {
 }
 
 .fc-row {
-  grid-template-columns: 100px minmax(0, 0.8fr) minmax(0, 1.4fr) 80px 70px;
+  grid-template-columns: 100px minmax(0, 0.8fr) minmax(0, 1.4fr) 70px;
 }
 
 .fc-hash {
-  margin: 4px 0 0;
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  opacity: 0.85;
+}
+
+.fc-hash a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.fc-hash a.mono {
   font-size: 12px;
-  opacity: 0.7;
-  overflow-wrap: anywhere;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  text-decoration: none;
+}
+
+#prooflab {
+  scroll-margin-top: 90px;
 }
 
 /* Footer */

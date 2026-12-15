@@ -399,7 +399,7 @@ If the shape score does not provide additional information compared with volatil
 | Token contributions | Squared gap along each token's axis over the edges of the stored cycles, weighted by persistence (1 for the strongest loop, 0.5 for the second), divided by the total so shares sum to 1 |
 | Network links | Pearson correlation of daily log returns over the window, 0.5 or more |
 | Curvature | Unweighted Forman-Ricci, 4 - deg(u) - deg(v), averaged over edges; no links counts as zero coupling |
-| Percentiles | Share of past values at or below today's, over all earlier days, after 60 values |
+| Percentiles | Share of values at or below the day's, over all days up to and including that day (never later ones), once 60 values exist; the live reading is ranked against all daily values |
 
 ---
 
@@ -885,6 +885,7 @@ sismobit/
 │   ├── wallet.ts         creates the agent wallet and asks the faucet for SOL
 │   ├── fund.ts           sends Devnet SOL from the agent wallet to another wallet
 │   ├── reproduce.ts      recomputes a published reading from its published inputs
+│   ├── independent-check.py  re-implements the measures in Python and checks the published data
 │   ├── test.ts           automated checks
 │   └── lib/
 │       ├── analyze.ts    scores, crashes, backtest, event study, drivers, network
@@ -1180,6 +1181,22 @@ Synthetic market declines verify the crash threshold and the 30-day cooldown bet
 **Price quality**
 
 A synthetic price series with repeated reversals is rejected, while an ordinary random-walk series passes.
+
+### Independent Recomputation
+
+`scripts/independent-check.py` re-implements the measures from scratch in Python with numpy, sharing no code with the TypeScript agent, and checks them against the published data (`python3 scripts/independent-check.py .`). On December 15, 2026:
+
+| Check | Days | Result |
+|---|---:|---|
+| Token links (correlation ≥ 0.5), both baskets | 325 each | identical on every day |
+| Mean Forman-Ricci curvature | 325 each | identical on every day |
+| Network score (percentile of coupling) | 266 each | identical on every day |
+| Persistent homology: L1 norm and the two strongest loops | 7 sample days, including Oct 31, Nov 9 and Nov 14 | identical (birth and death to 5 decimals) |
+| Oct 31 → Nov 14 comparison (memes) | | same 3 links formed, same 4 broken (3 of them TRUMP's), same +313% total persistence |
+
+Recomputing the shape score from the rounded L1 values in `sismobit.json` gives the published score on every day but one: 266 of 266 for the ecosystem basket, 265 of 266 for memes. The exception (May 31) is two days whose L1 values only become equal after rounding, while the agent ranks the full-precision values.
+
+The comparison is correct, but correct is not the same as predictive: across the history, the number of links that changed over 14 days was not higher before crashes than on ordinary days (memes 10.0 against 11.1; ecosystem 9.1 against 8.5, matched or beaten by 22% of random windows). Link changes describe how the structure moved; they are not, on this sample, an early warning.
 
 ### Historical Record Integrity
 
