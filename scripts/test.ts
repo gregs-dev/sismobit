@@ -251,4 +251,40 @@ assert.equal(loopDiff([loopAt([1, 2, 3, 4], 0, 1)], [loopAt([1, 2, 5, 6], 0, 1)]
 const { lag1Autocorrelation } = await import('./lib/series.ts');
 assert.ok(lag1Autocorrelation(Array.from({ length: 100 }, (_, i) => (i % 2 ? 0.2 : -0.2))) < -0.9, 'zig-zag is caught');
 assert.ok(Math.abs(lag1Autocorrelation(Array.from({ length: 300 }, () => g2() * 0.05))) < 0.2, 'random walk passes');
+// 16. A forecast stays attached to the agent's address even after a wallet rebuilds it:
+// the agent is used by a 0-lamport System transfer, not merely listed (wallets drop unused accounts).
+{
+  const { base58Decode: dec, MEMO_PROGRAM: MEMO } = await import('../shared/wire.ts');
+  const payer = new Uint8Array(32).fill(7);
+  const agent = new Uint8Array(32).fill(9);
+  const m = joinParts(memoMessageParts(payer, new Uint8Array(32).fill(5), 'sismobit:forecast|v1|memes|no', [agent]));
+  // Parse the legacy message back.
+  let o = 0;
+  const header = [...m.slice(0, 3)]; o = 3;
+  const nKeys = m[o++];
+  const keys = Array.from({ length: nKeys }, (_, k) => m.slice(o + 32 * k, o + 32 * (k + 1)));
+  o += 32 * nKeys + 32; // keys, then the blockhash
+  const nIx = m[o++];
+  const ixs = Array.from({ length: nIx }, () => {
+    const program = m[o++];
+    const nAcc = m[o++];
+    const accounts = [...m.slice(o, o + nAcc)]; o += nAcc;
+    const len = m[o++];
+    const data = m.slice(o, o + len); o += len;
+    return { program, accounts, data };
+  });
+  assert.equal(o, m.length, 'the whole message parses');
+  assert.deepEqual(header, [1, 0, 2], 'one signer, two read-only programs');
+  assert.deepEqual([...keys[1]], [...agent], 'the agent is the first unsigned, writable account');
+  assert.deepEqual([...keys[2]], new Array(32).fill(0), 'System Program');
+  assert.deepEqual([...keys[3]], [...dec(MEMO)], 'Memo program');
+  assert.equal(ixs.length, 2);
+  assert.deepEqual([ixs[0].program, ...ixs[0].accounts], [2, 0, 1], 'transfer from the payer to the agent');
+  assert.deepEqual([...ixs[0].data], [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 'System Transfer of 0 lamports');
+  assert.deepEqual([ixs[1].program, ...ixs[1].accounts], [3, 0], 'memo signed by the payer');
+  assert.equal(new TextDecoder().decode(ixs[1].data), 'sismobit:forecast|v1|memes|no');
+  // Without watchers the agent's own memo keeps its original layout.
+  assert.deepEqual([...joinParts(memoMessageParts(payer, payer, 'x')).slice(0, 4)], [1, 0, 1, 2]);
+}
+
 console.log('All checks passed.');

@@ -706,7 +706,7 @@ Visitors choose:
 
 The forecast is signed through a Solana Memo transaction using the visitor's Phantom wallet.
 
-Each forecast includes the agent's public address as a read-only account, allowing the agent to discover forecasts through its own transaction history.
+Each forecast also carries a System transfer of 0 lamports from the visitor to the agent's address. Nothing is moved; it attaches the forecast to the agent's address, so the agent finds forecasts in its own transaction history. Simply listing the agent's address is not enough: Phantom rebuilds the transaction when it signs (adding compute-budget instructions) and drops any account that no instruction uses.
 
 Rules:
 

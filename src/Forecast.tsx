@@ -210,7 +210,7 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
       const blockhash = await latestBlockhash(devnetRpc(data.agent.rpc));
       const memo = `sismobit:forecast|v1|${sector.id}|${call}`;
       const message = joinParts(memoMessageParts(base58Decode(me), base58Decode(blockhash), memo, [base58Decode(agent)]));
-      setStatus('Approve it in Phantom. SismoBit sends it to Solana Devnet itself, whatever network your wallet shows.');
+      setStatus('Approve it in Phantom. It shows a transfer of 0 SOL to the agent: that only links your forecast to the agent\'s address, nothing is moved. SismoBit sends it to Solana Devnet itself.');
       const unsigned = unsignedTransaction(message);
       let signature: string;
       const trace: string[] = [];
@@ -238,7 +238,8 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
         }
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
-        trace.push(`error: ${msg.slice(0, 120)}`);
+        const code = (e as { code?: unknown })?.code;
+        trace.push(`error${code !== undefined ? ` ${String(code)}` : ''}: ${msg.slice(0, 120)}`);
         if (!/method|not supported|unsupported|unexpected form/i.test(msg)) throw new Error(`${msg} [${trace.join('; ')}]`);
         // Phantom builds without a usable signTransaction: let the wallet send, then check where it landed.
         signature = await phantomSends('Approve once more in Phantom: this version sends the transaction itself.');
