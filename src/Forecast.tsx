@@ -48,15 +48,16 @@ async function sendToDevnet(url: string, signed: Uint8Array, trace: string[]): P
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       trace.push(`send ${attempt}: ${msg.slice(0, 90)}`);
-      if (!/blockhash not found/i.test(msg) || attempt >= 6) throw e;
-      await new Promise((r) => setTimeout(r, 2000));
+      // The public Devnet node also limits connections per IP (the agent may be using it at the same moment).
+      if (!/blockhash not found|rate limit|too many requests|429/i.test(msg) || attempt >= 6) throw e;
+      await new Promise((r) => setTimeout(r, 1000 + attempt * 1000));
     }
   }
 }
 
 /** Waits until Devnet itself reports the transaction, so the page never claims a record that is not there. */
-async function confirmedOnDevnet(url: string, signature: string, seconds = 40): Promise<boolean> {
-  for (let i = 0; i < seconds / 2; i++) {
+async function confirmedOnDevnet(url: string, signature: string, seconds = 60): Promise<boolean> {
+  for (let i = 0; i < seconds / 3; i++) {
     const st = await devnet<{ value: ({ err: unknown; confirmationStatus?: string } | null)[] }>(url, 'getSignatureStatuses', [
       [signature],
       { searchTransactionHistory: true },
@@ -64,7 +65,7 @@ async function confirmedOnDevnet(url: string, signature: string, seconds = 40): 
     const v = st?.value[0];
     if (v && v.err) throw new Error('Devnet rejected the transaction.');
     if (v && (v.confirmationStatus === 'confirmed' || v.confirmationStatus === 'finalized')) return true;
-    await new Promise((r) => setTimeout(r, 2000));
+    await new Promise((r) => setTimeout(r, 3000));
   }
   return false;
 }
@@ -213,24 +214,34 @@ export function ForecastPanel({ data, sector, refresh }: Props) {
       const unsigned = unsignedTransaction(message);
       let signature: string;
       const trace: string[] = [];
+      // Fallback: Phantom sends through its own Devnet connection; the page still checks where it landed.
+      const phantomSends = async (why: string): Promise<string> => {
+        setStatus(why);
+        const sent: unknown = await provider.request({ method: 'signAndSendTransaction', params: { message: base58Encode(unsigned) } });
+        trace.push(`signAndSendTransaction gave ${describe(sent)}`);
+        const raw = (sent as { signature?: unknown } | null)?.signature ?? sent;
+        const bytes = asBytes(raw);
+        return typeof raw === 'string' ? raw : bytes ? base58Encode(bytes) : '';
+      };
       try {
         // Phantom only signs; the page sends to Devnet, so a wallet left on Mainnet cannot misroute it.
         const res: unknown = await provider.request({ method: 'signTransaction', params: { message: base58Encode(unsigned) } });
         trace.push(`signTransaction gave ${describe(res)}`);
         const signed = signedBytes(res, message);
         setStatus('Signed. Sending to Solana Devnet...');
-        signature = await sendToDevnet(data.agent.rpc, signed, trace);
+        try {
+          signature = await sendToDevnet(data.agent.rpc, signed, trace);
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          if (!/rate limit|too many requests|429/i.test(msg)) throw e;
+          signature = await phantomSends("Solana's public Devnet server is busy. Approve once more in Phantom and it will send the transaction itself.");
+        }
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         trace.push(`error: ${msg.slice(0, 120)}`);
         if (!/method|not supported|unsupported|unexpected form/i.test(msg)) throw new Error(`${msg} [${trace.join('; ')}]`);
         // Phantom builds without a usable signTransaction: let the wallet send, then check where it landed.
-        setStatus('Approve once more in Phantom: this version sends the transaction itself.');
-        const sent: unknown = await provider.request({ method: 'signAndSendTransaction', params: { message: base58Encode(unsigned) } });
-        trace.push(`signAndSendTransaction gave ${describe(sent)}`);
-        const raw = (sent as { signature?: unknown } | null)?.signature ?? sent;
-        const bytes = asBytes(raw);
-        signature = typeof raw === 'string' ? raw : bytes ? base58Encode(bytes) : '';
+        signature = await phantomSends('Approve once more in Phantom: this version sends the transaction itself.');
       }
       setStatus('Waiting for Solana Devnet to confirm...');
       if (!(await confirmedOnDevnet(data.agent.rpc, signature))) {
