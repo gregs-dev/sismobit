@@ -2410,3 +2410,8 @@ mark {
     transition: none;
   }
 }
+
+/* Placeholder while the first reading loads */
+.skel { display: inline-block; width: 1.1em; height: 0.62em; border-radius: 8px; background: currentColor; opacity: 0.1; animation: skel 1.2s ease-in-out infinite alternate; vertical-align: baseline; }
+@keyframes skel { to { opacity: 0.2; } }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }

@@ -10,7 +10,7 @@ import { NetMap } from './NetMap.tsx';
 import { AgentLog, CrashStory, pickCrash } from './Story.tsx';
 import { ComparePanel } from './Compare.tsx';
 import { Drivers, EventChart, LiquidityView, ScoreWorkings, eventSentence, fmtUsd } from './Extra.tsx';
-import { ago, fmtDate, fmtPct, fmtScore, loadData, scoreAt } from './lib.ts';
+import { ago, fmtDate, fmtPct, fmtScore, loadData, loadLedger, scoreAt } from './lib.ts';
 
 function Logo() {
   return (
@@ -95,6 +95,7 @@ function AlertCard({ tag, time, quote, note, style, className = '' }: AlertProps
 export function App() {
   const [data, setData] = useState<SismoData | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [lastHash, setLastHash] = useState('');
   const [sectorId, setSectorId] = useState('memes');
   const [scrubEnd, setScrubEnd] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -226,11 +227,24 @@ export function App() {
       <div className="tabs" role="group" aria-label="Basket">
         {data.sectors.map((s) => (
           <button key={s.id} aria-pressed={s.id === sector?.id} onClick={() => setSectorId(s.id)}>
-            {s.id === 'memes' ? 'Tokens' : 'Ecosystem'}
+            {s.id === 'memes' ? 'Memes' : 'Ecosystem'}
           </button>
         ))}
       </div>
     ) : null;
+
+  // The hash in step 03 is the agent's latest signed reading, refreshed with each new reading.
+  useEffect(() => {
+    if (!data) return;
+    let alive = true;
+    loadLedger().then((all) => {
+      const last = [...all].reverse().find((e) => e.signature);
+      if (alive && last) setLastHash(last.hash);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [data]);
 
   return (
     <>
@@ -302,7 +316,7 @@ export function App() {
             <div className="tile tile-lime">
               <span className="tile-label">{sector?.name ?? 'Basket'}</span>
               <div className="tile-score">
-                {sector ? fmtScore(sector.live.score) : '—'}
+                {sector ? fmtScore(sector.live.score) : <span className="skel" aria-label="Loading" />}
                 <small>/100</small>
               </div>
               <div className="tile-state">{sector ? STATE_WORD[sector.live.state] : ''}</div>
@@ -416,7 +430,7 @@ export function App() {
             </article>
             <article className="step-card navy reveal d2">
               <div className="step-num">03</div>
-              <div className="hash-chip">sismobit:v1 | sha256=e3b0c442…</div>
+              <div className="hash-chip">sismobit:v1 | sha256={lastHash ? `${lastHash.slice(0, 8)}…` : '…'}</div>
               <h3>Sign it on Solana.</h3>
               <p>Every reading is hashed and written to a Memo by the agent's wallet. It cannot be edited later.</p>
             </article>

@@ -277,7 +277,7 @@ export function AgentLog({ data, refresh }: { data: SismoData | null; refresh: n
       text: data.sectors
         .map(
           (s) =>
-            `${s.id === 'memes' ? 'Tokens' : 'Ecosystem'} shape ${fmtScore(s.live.score)}${
+            `${s.id === 'memes' ? 'Memes' : 'Ecosystem'} shape ${fmtScore(s.live.score)}${
               s.live.netScore !== null ? `, coupling ${fmtScore(s.live.netScore)}` : ''
             }`,
         )

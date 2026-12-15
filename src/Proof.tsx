@@ -40,6 +40,7 @@ async function loadIncidents(): Promise<Incident[]> {
 
 export function Proof({ data, refresh }: { data: SismoData | null; refresh: number }) {
   const [rows, setRows] = useState<Row[]>([]);
+  const [ledgerLoaded, setLedgerLoaded] = useState(false);
   const [audit, setAudit] = useState<Row[] | null>(null);
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [chainError, setChainError] = useState(false);
@@ -54,7 +55,10 @@ export function Proof({ data, refresh }: { data: SismoData | null; refresh: numb
       const isIncident = (sig: string | null) =>
         !!sig && known.some((k) => k.signaturePrefixes.some((p) => sig.startsWith(p)));
       const base: Row[] = all.map((e) => ({ ...e, status: e.signature ? 'checking' : 'unsigned' }));
-      if (alive) setRows(base.slice(-8).reverse());
+      if (alive) {
+        setRows(base.slice(-8).reverse());
+        setLedgerLoaded(true);
+      }
       if (!data?.agent.address) return;
 
       let memos: Awaited<ReturnType<typeof chainMemos>> = [];
@@ -110,7 +114,9 @@ export function Proof({ data, refresh }: { data: SismoData | null; refresh: numb
 
   return (
     <>
-      {rows.length === 0 ? (
+      {!ledgerLoaded ? (
+        <p className="lede">Loading the ledger...</p>
+      ) : rows.length === 0 ? (
         <p className="lede">
           No signed readings yet. Create the agent wallet with <code>npm run wallet</code>, then start it with{' '}
           <code>npm run agent</code>.
