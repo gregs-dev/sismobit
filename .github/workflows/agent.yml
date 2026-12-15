@@ -1,0 +1,63 @@
+# Runs the SismoBit agent in the cloud: one reading every hour, no computer needs to stay on.
+# Secrets (Settings > Secrets and variables > Actions): COINGECKO_API_KEY, AGENT_KEYPAIR
+# (the contents of .keys/agent.json) and, optionally, SOLANA_RPC_URL (a private Devnet RPC).
+name: Agent
+
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: agent
+  cancel-in-progress: false
+
+jobs:
+  reading:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Agent key
+        env:
+          AGENT_KEYPAIR: ${{ secrets.AGENT_KEYPAIR }}
+        run: |
+          mkdir -p .keys
+          printf '%s' "$AGENT_KEYPAIR" > .keys/agent.json
+          chmod 600 .keys/agent.json
+
+      - name: Reading
+        env:
+          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+          COINGECKO_PLAN: demo
+          SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL || 'https://api.devnet.solana.com' }}
+          PUBLIC_SOLANA_RPC_URL: https://api.devnet.solana.com
+          AGENT_INTERVAL_MINUTES: 60
+          PUBLISH_TO_GIT: 'false'
+        run: npm run agent:once
+
+      - name: Publish
+        if: always()
+        run: |
+          rm -f .keys/agent.json
+          git config user.name "sismobit-agent"
+          git config user.email "sismobit-agent@users.noreply.github.com"
+          git add public/data data/raw
+          if git diff --cached --quiet; then echo "Nothing new."; exit 0; fi
+          git commit -q -m "Reading $(date -u +%Y-%m-%dT%H:%MZ)"
+          for i in 1 2 3; do
+            git pull -q --rebase && git push -q && exit 0
+            sleep 10
+          done
+          exit 1

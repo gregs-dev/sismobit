@@ -918,7 +918,8 @@ sismobit/
 ├── .env.example
 ├── package.json
 ├── vercel.json
-├── start.bat / setup-github.bat   Windows helpers
+├── .github/workflows/agent.yml   hourly agent run on GitHub Actions
+├── start.bat / setup-github.bat / setup-cloud.bat   Windows helpers
 └── README.md
 ```
 
@@ -1102,7 +1103,15 @@ When `PUBLISH_TO_GIT=true`, the agent commits and pushes updated files from `pub
 
 The hosted website verifies signed readings directly against Solana from the visitor's browser.
 
-The agent must remain running on its host machine for continuous hourly readings. Vercel hosts the frontend; it does not run the autonomous agent.
+Vercel hosts the frontend; it does not run the autonomous agent.
+
+#### Running the agent in the cloud (GitHub Actions)
+
+The live agent runs on GitHub Actions, so no computer has to stay on. `.github/workflows/agent.yml` starts one cycle every hour (`npm run agent:once`), then commits `public/data` and the cached histories in `data/raw`; the push redeploys the site on Vercel. GitHub may start a scheduled run a few minutes late.
+
+It needs three repository secrets (Settings → Secrets and variables → Actions): `COINGECKO_API_KEY`, `AGENT_KEYPAIR` (the contents of `.keys/agent.json`) and, optionally, `SOLANA_RPC_URL`. They are encrypted by GitHub, masked in logs, and never written to the repository; the key file is deleted before the commit step. On Windows, `setup-cloud.bat` sets them with the GitHub CLI from your local `.env` and starts the first run. Run only one agent at a time: stop the local one before enabling the workflow.
+
+To run it on your own machine instead, keep `npm run agent` running with `PUBLISH_TO_GIT=true`.
 
 ---
 
