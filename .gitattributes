@@ -1,0 +1,4 @@
+# Data files are hashed and the hashes are signed on Solana: keep their bytes exactly as published
+# (no line-ending conversion on Windows), so anyone can reproduce and verify them.
+public/data/** -text
+data/** -text
