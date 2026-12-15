@@ -20,12 +20,12 @@ Built for the **Long Tail Hackathon — CoinGecko API × Superteam**, AI Agents 
 
 | | |
 |---|---|
-| **What it does** | An autonomous agent reads two baskets of 12 Solana tokens every hour, scores how unusual their market structure is, and signs each reading on Solana Devnet. It runs unattended on GitHub Actions. |
+| **What it does** | An autonomous agent reads two baskets of 12 Solana tokens every hour, scores how unusual their market structure is, and signs its readings on Solana Devnet. It runs unattended on GitHub Actions. |
 | **Why it is an agent** | A closed loop with no person in it: it **perceives** the market (CoinGecko prices, histories, DEX pools), **analyzes** it (persistent homology, network curvature), **decides** (basket membership, Quiet, Tense or Tearing, whether to alert, which witnesses count), **acts** (signs on Solana, publishes, alerts) and **verifies** its own past calls against what happened. It uses rules and mathematics fixed in advance, not a language model or machine learning; see [What Kind of Agent It Is](#what-kind-of-agent-it-is). |
 | **Who it is for** | Traders and researchers who want a second, structural reading of market risk next to price charts. It is a complementary lens, not a buy or sell trigger. |
 | **CoinGecko** | The only market data source: basket selection, daily history, live prices, DEX reserves and volume. See [How CoinGecko API Is Used](#how-coingecko-api-is-used). |
 | **Solana** | The chain does one concrete job: it makes the agent's record tamper-evident. The agent hashes each reading and signs the hash into a Solana Memo; the website downloads every reading file, hashes it in the browser and compares it with the memo on chain; visitors can check a reading themselves and sign as witnesses with Phantom. The analysis itself runs off-chain. See [How Solana Is Used](#how-solana-is-used). |
-| **Record so far** | On December 15, 2026, 14:58 UTC, the in-browser audit of the ledger found 86 of 97 readings verified against Solana, 8 not signed (the 4 first records, before the agent signed anything, and the 23:02 and 00:48 UTC cycles, refused by a rate-limited RPC) and 3 known incidents, each explained on the site and in [Historical Record Integrity](#historical-record-integrity). No unexplained mismatch. |
+| **Record so far** | With the ledger as published at 14:58 UTC on December 15, 2026, the in-browser audit found 97 readings: 86 signed and verified against Solana; 8 never signed (the 4 first readings, December 14 from 12:39 to 12:57 UTC, before the agent signed anything, plus both baskets of the 23:02 and 00:48 UTC cycles, when a rate-limited RPC refused them); and 3 known incidents, signed readings whose file was overwritten, explained on the site and in [Historical Record Integrity](#historical-record-integrity). No unexplained mismatch. The live figures are on the website. |
 | **Results so far** | Three ecosystem crashes and two meme crashes could be judged, too few for statistics. Two of the three ecosystem declines were preceded by a shape alert, but one alert came during a month-long tense period and the other only one day before the fall; three more alerts were false alarms. No meme crash was preceded by an alert, and its five alerts were all false alarms. Every miss stays on the record. See [Backtest and Results](#backtest-and-results). |
 | **Check it yourself** | `npm run reproduce -- public/data/readings/memes/20261214-191330.json` recomputes a published reading from its published inputs and prints its Solana memo to compare. Works for every reading signed since inputs were published (Dec 14, 2026, 19:13 UTC). |
 
@@ -89,7 +89,7 @@ SismoBit brings this approach to Solana token markets through an autonomous agen
 2. Builds rolling geometric representations of token returns.
 3. Measures topological instability and network coupling.
 4. Compares the measurements against their historical distributions.
-5. Signs every reading on Solana Devnet.
+5. Signs each reading on Solana Devnet; a reading it could not sign stays in the ledger, marked unsigned.
 6. Publishes the results for anyone to inspect and verify.
 
 SismoBit is a research tool, not a proven crash-prediction system. Its misses, false alarms, and limitations are part of the public record.
@@ -465,6 +465,8 @@ For the Solana Meme Tokens basket:
 | Mean curvature | -14.8 | -14.5 |
 | Network coupling score | 88 | 86 |
 
+The shape score in this table is the one on each date. In between, it peaked at 68 on November 9, then fell back to 21 by November 14, the day the basket crossed the crash line; the backtest's "from 3 to 68" refers to that peak.
+
 Total persistence increased by **313%**.
 
 The two strongest loops from the first date disappeared, while two new loops appeared in the later configuration.
@@ -534,7 +536,7 @@ Alerts younger than 14 days are not judged yet. **No confidence intervals are re
 
 **The Meme basket**
 
-No signal warned before either evaluated crash. The closest case was the November 14 decline, which deepened to 35% below the recent high, when the shape score rose from 3 to 68 without crossing the 95 alert line.
+No signal warned before either evaluated crash. The closest case was the November 14 decline, which deepened to 35% below the recent high, when the shape score rose from 3 on October 31 to a peak of 68 on November 9, without crossing the 95 alert line, and was back at 21 on November 14, the day of the fall.
 
 **The Ecosystem basket**
 
@@ -640,12 +642,12 @@ After an alert, a seven-day cooldown prevents repeated alerts from being generat
 
 In short:
 
-- **Agent wallet:** the agent signs a Memo transaction on Solana Devnet for every reading, holding the SHA-256 of the full reading file.
+- **Agent wallet:** the agent signs a Memo transaction on Solana Devnet for each reading, holding the SHA-256 of the full reading file.
 - **On-chain reads:** the website fetches the agent's Memo history from Solana and checks every published file against it, in the visitor's browser.
 - **Visitor wallets:** visitors check the latest reading against its memo in their own browser, then sign a Devnet Memo saying so, as witnesses; the agent reads them back and publishes how many independent wallets vouched for each reading.
 - **Devnet relay:** the public Devnet RPC limits requests per IP, so on the hosted site witness signatures are sent and confirmed through a small Vercel Edge Function, `api/rpc.ts`, which relays only the methods the site uses. The ledger audit still reads Solana directly, so it does not depend on this site; only if the public RPC keeps refusing does it read through the relay, and the page says so. A relayed transaction cannot be altered, because the wallet's signature covers it.
 
-Every reading becomes a public, independently verifiable record on Solana Devnet.
+Every reading is timestamped, hashed with SHA-256 and published in the public ledger. When the agent signs it, the hash goes into a Solana Devnet Memo transaction. A reading it could not sign stays marked as unsigned and is never signed afterwards, because a late signature would not prove when the reading was made. The browser checks every signed reading against its record on chain, and reports verified readings, unsigned readings and known incidents separately.
 
 The agent calculates the SHA-256 hash of the complete JSON reading and places that hash inside a Memo transaction.
 
@@ -747,7 +749,7 @@ Visitors move through the year and watch the point cloud and the token network c
 
 ### 5. One crash, up close
 
-A real decline told in three chapters, chosen automatically as the crash with the largest score rise before it: two weeks before, the build-up, the fall. For the meme basket it is November 14, 2026, when the score climbed from 3 to 68 without reaching the alert line. The headline adapts to the data ("The alarm didn't." or "The alarm rang."), and "Replay these weeks" plays exactly those days in the replay.
+A real decline told in three chapters, chosen automatically as the crash with the largest score rise before it: two weeks before, the build-up, the fall. For the meme basket it is November 14, 2026: in the two weeks before, the score climbed from 3 to a peak of 68 (November 9) without reaching the alert line. The headline adapts to the data ("The alarm didn't." or "The alarm rang."), and "Replay these weeks" plays exactly those days in the replay.
 
 [Screenshot: the November 14 decline in three chapters](docs/crash-case.jpg)
 
