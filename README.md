@@ -10,7 +10,7 @@ An autonomous agent studies the geometry of Solana token markets, looking for st
 
 - **What it investigates:** structural changes in Solana token markets before large declines.
 - **How it works:** persistent homology, network curvature and a volatility baseline, each ranked against its own past.
-- **What makes it verifiable:** every reading is hashed with SHA-256 and its inputs are published, so anyone can recompute it; signed readings carry that hash in a Solana Devnet memo, and unsigned ones are marked as such.
+- **What makes it verifiable:** every reading is hashed with SHA-256; signed readings carry that hash in a Solana Devnet memo, and unsigned ones are marked as such. Readings made since December 14, 2026, 19:13 UTC also publish their inputs, so anyone can recompute them; earlier ones can be checked against the chain but not recomputed.
 
 SismoBit does not promise to predict the next crash. It investigates whether the mathematical structure of a market starts to change before a fall, and documents those changes through an autonomous agent and a public, verifiable record on Solana.
 
@@ -146,7 +146,7 @@ flowchart LR
   BR -. recomputes SHA-256<br/>and compares .-> SOL
 ```
 
-Every hour the agent runs the same cycle for both baskets: it collects CoinGecko data, builds the 40-day return windows, measures their geometry, ranks each measure against its own past, writes a reading file, hashes it, records the hash on Solana Devnet and pushes the data to GitHub, which redeploys the site on Vercel. The visitor's browser then downloads each reading, hashes it locally and compares it with the memo on Solana, without trusting the site.
+Every hour the agent runs the same cycle for both baskets: it collects CoinGecko data, builds the 40-day return windows, measures their geometry, ranks each measure against its own past, writes a reading file, hashes it, signs the hash into a Solana Devnet memo (a reading it cannot sign stays published, marked unsigned) and pushes the data to GitHub, which redeploys the site on Vercel. The visitor's browser then downloads each reading, hashes it locally and compares it with the memo on Solana, without trusting the site.
 
 | Component | Responsibility | Code |
 |---|---|---|
@@ -617,7 +617,7 @@ Every cycle performs the following operations:
 5. Evaluates alert conditions.
 6. Generates a JSON reading for each basket.
 7. Calculates the SHA-256 hash of each reading.
-8. Records the hash in a Solana Memo transaction.
+8. Signs the hash into a Solana Memo transaction. If signing fails, the reading stays published and marked as unsigned.
 9. Searches for visitor witness signatures and counts them per reading.
 10. Publishes updated files to GitHub.
 
@@ -642,7 +642,7 @@ After an alert, a seven-day cooldown prevents repeated alerts from being generat
 
 In short:
 
-- **Agent wallet:** the agent signs a Memo transaction on Solana Devnet for each reading, holding the SHA-256 of the full reading file.
+- **Agent wallet:** the agent signs a Memo transaction on Solana Devnet for each reading it publishes, holding the SHA-256 of the full reading file; a reading it could not sign stays in the ledger, marked unsigned.
 - **On-chain reads:** the website fetches the agent's Memo history from Solana and checks every published file against it, in the visitor's browser.
 - **Visitor wallets:** visitors check the latest reading against its memo in their own browser, then sign a Devnet Memo saying so, as witnesses; the agent reads them back and publishes how many independent wallets vouched for each reading.
 - **Devnet relay:** the public Devnet RPC limits requests per IP, so on the hosted site witness signatures are sent and confirmed through a small Vercel Edge Function, `api/rpc.ts`, which relays only the methods the site uses. The ledger audit still reads Solana directly, so it does not depend on this site; only if the public RPC keeps refusing does it read through the relay, and the page says so. A relayed transaction cannot be altered, because the wallet's signature covers it.
