@@ -1,0 +1,95 @@
+{
+  "agent": "SismoBit",
+  "sector": "memes",
+  "at": "2026-12-18T06:07:17.249Z",
+  "source": "CoinGecko API",
+  "basket": [
+    {
+      "id": "official-trump",
+      "price": 0.761663
+    },
+    {
+      "id": "pudgy-penguins",
+      "price": 0.00326415
+    },
+    {
+      "id": "bonk",
+      "price": 0.00000191
+    },
+    {
+      "id": "dogwifcoin",
+      "price": 0.112482
+    },
+    {
+      "id": "useless-3",
+      "price": 0.093352
+    },
+    {
+      "id": "fartcoin",
+      "price": 0.067259
+    },
+    {
+      "id": "comedian",
+      "price": 0.051341
+    },
+    {
+      "id": "melania-meme",
+      "price": 0.04416926
+    },
+    {
+      "id": "book-of-meme",
+      "price": 0.00043236
+    },
+    {
+      "id": "moo-deng",
+      "price": 0.02322913
+    },
+    {
+      "id": "zerebro",
+      "price": 0.02413756
+    },
+    {
+      "id": "popcat",
+      "price": 0.02373217
+    }
+  ],
+  "window": 40,
+  "l1": 0.00011043,
+  "score": 36.31,
+  "state": "quiet",
+  "loops": [
+    {
+      "birth": 0.122593,
+      "death": 0.134639
+    },
+    {
+      "birth": 0.111425,
+      "death": 0.120977
+    }
+  ],
+  "drivers": [
+    {
+      "token": "BAN",
+      "share": 0.2203
+    },
+    {
+      "token": "USELESS",
+      "share": 0.1333
+    },
+    {
+      "token": "WIF",
+      "share": 0.1158
+    }
+  ],
+  "dexLiquidityUsd": 33835560,
+  "network": {
+    "curvature": -15.6667,
+    "score": 92.31,
+    "links": 54
+  },
+  "basketVersion": 5,
+  "inputs": {
+    "file": "data/inputs/memes/20261218-060610.json",
+    "sha256": "578657fdbce11c138d37c5442a0c55e01315596d96365ad8d4f18888293139b3"
+  }
+}
