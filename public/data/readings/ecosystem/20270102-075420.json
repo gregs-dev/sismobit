@@ -1,0 +1,95 @@
+{
+  "agent": "SismoBit",
+  "sector": "ecosystem",
+  "at": "2027-01-02T07:54:18.200Z",
+  "source": "CoinGecko API",
+  "basket": [
+    {
+      "id": "solana",
+      "price": 57.31
+    },
+    {
+      "id": "pump-fun",
+      "price": 0.00348459
+    },
+    {
+      "id": "jupiter-exchange-solana",
+      "price": 0.17898
+    },
+    {
+      "id": "pyth-network",
+      "price": 0.03642482
+    },
+    {
+      "id": "raydium",
+      "price": 1.17
+    },
+    {
+      "id": "grass",
+      "price": 0.34594
+    },
+    {
+      "id": "soon-2",
+      "price": 0.161597
+    },
+    {
+      "id": "collector-crypt",
+      "price": 0.138102
+    },
+    {
+      "id": "kamino",
+      "price": 0.01799538
+    },
+    {
+      "id": "bc-token",
+      "price": 0.02985206
+    },
+    {
+      "id": "meteora",
+      "price": 0.158053
+    },
+    {
+      "id": "debridge",
+      "price": 0.01512081
+    }
+  ],
+  "window": 40,
+  "l1": 0.00024582,
+  "score": 37.23,
+  "state": "quiet",
+  "loops": [
+    {
+      "birth": 0.139021,
+      "death": 0.155304
+    },
+    {
+      "birth": 0.128161,
+      "death": 0.141621
+    }
+  ],
+  "drivers": [
+    {
+      "token": "CARDS",
+      "share": 0.2159
+    },
+    {
+      "token": "BC",
+      "share": 0.1195
+    },
+    {
+      "token": "PUMP",
+      "share": 0.0967
+    }
+  ],
+  "dexLiquidityUsd": 41061561,
+  "network": {
+    "curvature": -9.4667,
+    "score": 77.23,
+    "links": 30
+  },
+  "basketVersion": 5,
+  "inputs": {
+    "file": "data/inputs/ecosystem/20270102-075342.json",
+    "sha256": "4f29dbec3527ff177d944a4a781f4a0c52bd68c7ac79a5e1b40852ff926b7076"
+  }
+}
